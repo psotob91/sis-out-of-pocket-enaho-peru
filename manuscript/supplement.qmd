@@ -258,7 +258,7 @@ dp |> transmute(Period = PER[periodo], `Any spending with SIS, %` = fd(100 * p_c
 
 # Software
 
-Analyses were run in R `r rv` with the packages WeightIt `r pq("WeightIt")` (propensity score weights and M-estimation), cobalt `r pq("cobalt")` (balance), marginaleffects `r pq("marginaleffects")` (means, differences and ratios), rms `r pq("rms")` (splines) and EValue `r pq("EValue")`. The analysis code will be deposited in a public repository with a DOI upon acceptance, as stated in the data availability statement of the article.
+Analyses were run in R `r rv` with the packages WeightIt `r pq("WeightIt")` (propensity score weights and M-estimation), cobalt `r pq("cobalt")` (balance), marginaleffects `r pq("marginaleffects")` (means, differences and ratios), rms `r pq("rms")` (splines) and EValue `r pq("EValue")`. The analysis code, organized as a pipeline that reruns only the steps whose code or inputs changed, the exact versions of R and of every package, and the checksums of the input files are publicly available in a repository [link blinded for review].
 
 # References {.unnumbered}
 

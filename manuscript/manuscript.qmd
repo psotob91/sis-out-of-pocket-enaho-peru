@@ -196,7 +196,7 @@ Among persons aged 14 years or older affiliated with SIS in Peru between 2007 an
 
 # Data availability {.unnumbered}
 
-ENAHO microdata are publicly available from the National Institute of Statistics and Informatics of Peru (INEI) at https://proyectos.inei.gob.pe/microdatos/. The analysis code will be deposited in a public repository with a DOI upon acceptance and is available from the corresponding author on request.
+ENAHO microdata are publicly available from the National Institute of Statistics and Informatics of Peru (INEI) at https://proyectos.inei.gob.pe/microdatos/. The analysis code and the aggregated results that reproduce every table and figure are publicly available [link blinded for review].
 
 # Declaration of generative AI and AI-assisted technologies in the manuscript preparation process {.unnumbered}
 
