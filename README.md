@@ -1,104 +1,205 @@
-# Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending, 2007–2022
+# SIS affiliation and out-of-pocket health spending in Peru (ENAHO 2007–2022)
 
-Code and aggregated results that reproduce the analyses of the article *Effect of Peru's Comprehensive Health Insurance
-(SIS) on out-of-pocket and catastrophic health spending: A propensity score analysis of the National Household Survey,
-2007–2022* (manuscript under review).
+[![Code licence: MIT](https://img.shields.io/badge/code%20licence-MIT-blue.svg)](LICENSE)
+[![Results licence: CC BY 4.0](https://img.shields.io/badge/results%20licence-CC%20BY%204.0-lightgrey.svg)](LICENSE-CC-BY-4.0.md)
 
-The study uses the Peruvian National Household Survey (ENAHO) of the National Institute of Statistics and Informatics
-(INEI) to estimate the average effect of SIS affiliation among affiliates aged 14 years or older (ATT) on individual and
-household out-of-pocket health spending and on catastrophic health spending. Propensity score weights are combined with
-the survey weights; variances are obtained by M-estimation and clustered by sampling cluster pooled across years.
-Spending is annualized and expressed in international dollars at 2025 prices.
+Code and aggregated results for the article:
 
-**How to cite:** see `CITATION.cff` (GitHub shows it under "Cite this repository") and the DOI badge of the archived
-release on Zenodo.
+> Soto-Becerra P, Urrunaga-Pastor D, Espinola Sánchez M, Jumpa Santamaría M, Maguiña Quispe JL, Segundo Paredes J,
+> Espinoza O, Ugarte Ubilluz O. *Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic
+> health spending: A propensity score analysis of the National Household Survey, 2007–2022.* Manuscript under review.
+
+With this repository and the public ENAHO files you can rebuild the analysis file, re-estimate every effect and
+regenerate every table, figure and number of the article and its supplement, and check them against the published results.
+
+## The study at a glance
+
+| | |
+|---|---|
+| Question | Does affiliation with Peru's subsidized Comprehensive Health Insurance (SIS) reduce out-of-pocket and catastrophic health spending among its affiliates? |
+| Data | National Household Survey on Living Conditions and Poverty (ENAHO), INEI, 2007–2022; modules 01, 02, 03, 04, 05 and 34 |
+| Population | Persons aged 14 years or older affiliated only with SIS or uninsured, with complete covariates: 975,443 person-year observations (561,646 SIS affiliates, 413,797 uninsured) |
+| Comparison | Affiliation with SIS only versus no health insurance |
+| Outcomes | Annual individual out-of-pocket health spending (primary); household spending; catastrophic spending (40% of non-food spending); SDG 3.8.2 (10% and 25% of total spending); any spending |
+| Estimand | Average effect among SIS affiliates (ATT): mean or risk with and without SIS, difference and ratio; pooled and for 2007–2011, 2012–2019 and 2020–2022 |
+| Method | Propensity score weights (logistic regression, ATT) combined with the survey weights; weighted generalized linear models; variance by M-estimation, clustered by sampling cluster pooled across years; ten sensitivity analyses; E-values |
+| Software | R 4.6.0 (WeightIt, cobalt, marginaleffects, rms, EValue), targets, renv, Quarto 1.11.9 |
+| Time to reproduce | About 3.5 hours from the zip files (8 logical cores, 32 GB of memory); minutes after a change to the text |
 
 ## Contents
 
 | Path | Content |
 |---|---|
-| `R/01_build_analysis_file.R` | Person-level analysis file from the ENAHO zip files (all variable definitions) |
-| `R/02_models.R` | Propensity score, outcome models and effects; main analysis and ten sensitivity analyses |
-| `R/03_flow_diagram.R` | Participant flow (Figure 1) |
-| `R/04_descriptive_outputs.R` | Descriptive table, balance, weights and common support (Table 1, Figures S1-S2) |
+| `R/01_build_analysis_file.R` | Analysis file from the ENAHO zip files |
+| `R/02_models.R` | Propensity score, outcome models and effects; main analysis and sensitivity analyses |
+| `R/03_flow_diagram.R` | Participant flow (Figure 1, Table S1) |
+| `R/04_descriptive_outputs.R` | Descriptive table, balance, weights and common support |
 | `R/05_robustness.R` | E-values, heterogeneity between periods, two-part decomposition |
 | `R/06_forest_plot.R` | Forest plot of the effects (Figure 2) |
-| `R/check_recall_periods.R` | Optional check of the recall period of each spending item against INEI's annualized amounts |
-| `_targets.R`, `run_all.R` | Pipeline (targets) and single entry point |
-| `config/conversion_factors_int2025.csv` | CPI and PPP factors to international dollars at 2025 prices |
-| `config/enaho_inputs_sha256.csv` | The 96 ENAHO zip files used: path, size, sha256, download URL and date |
-| `manuscript/` | Sources of the manuscript and the supplement (Quarto); every number is read from `outputs/` |
+| `R/check_results.R` | Compares the regenerated results with the published ones |
+| `R/check_recall_periods.R` | Optional check of the recall period of each spending item |
+| `_targets.R`, `run_all.R` | Pipeline and single entry point |
+| `config/` | Conversion factors to international dollars; list of the ENAHO files used, with sha256 |
+| `docs/codebook.md` | Definition of every variable of the analysis file |
+| `manuscript/` | Quarto sources of the manuscript and the supplement; every number is read from `outputs/` |
 | `outputs/` | Aggregated results produced by the pipeline (no individual records) |
+| `checks/published/` | Frozen copy of the published results, used by `R/check_results.R` |
 | `renv.lock` | Exact versions of R and of every R package |
 
 ## Data
 
-The microdata are not redistributed here. They are public and free to download from INEI
-(<https://proyectos.inei.gob.pe/microdatos/>): ENAHO 2007-2022, Stata format, modules 01 (dwelling), 02 (household
-members), 03 (education), 04 (health), 05 (employment) and 34 (*sumaria*). Place each file as
-`Data/raw/enaho/<year>/<code>-ModuloXX.zip` (for example `Data/raw/enaho/2007/283-Modulo04.zip`), or set the environment
-variable `ENAHO_RAW` to the folder that contains the year folders (for example in a `.Renviron` file:
-`ENAHO_RAW=D:/enaho/raw`). `config/enaho_inputs_sha256.csv` lists the download URL of each file.
+| | |
+|---|---|
+| Source | ENAHO, Instituto Nacional de Estadística e Informática (INEI), Peru |
+| Access | Public and free, without registration: <https://proyectos.inei.gob.pe/microdatos/> (Stata format) |
+| In this repository | No individual data; only aggregated results |
+| Files used | 96 zip files (6 modules × 16 years, 2007–2022), 1.12 GB |
+| Exact versions | `config/enaho_inputs_sha256.csv`: path, size, sha256, download URL and date (November 2026) of each file |
+| Variables | `docs/codebook.md` |
 
-The pipeline checks the sha256 of every zip file before using it and stops if a file differs from the ones used for the
-published results (INEI occasionally replaces files). The department names come from the ubigeo table that INEI
-distributes inside the 2022 module 04 zip.
+Place each file as `Data/raw/enaho/<year>/<code>-ModuloXX.zip` (for example `Data/raw/enaho/2007/283-Modulo04.zip`), or
+set the environment variable `ENAHO_RAW` to the folder that contains the year folders, for example in a `.Renviron` file:
 
-## Reproducing the results
-
-Requirements: R 4.6.0, Quarto 1.11 or later (for the manuscript and the supplement) and about 32 GB of memory.
-
-```r
-# in R, from the repository root (open sis-out-of-pocket-enaho-peru.Rproj)
-renv::restore()        # installs the package versions recorded in renv.lock
+```
+ENAHO_RAW=D:/enaho/raw
 ```
 
-```sh
-Rscript run_all.R
-```
+Before using the files, the pipeline checks the sha256 of each one and stops if a file differs from the list. INEI
+occasionally replaces files; with a replaced file the results may differ from the published ones.
 
-`run_all.R` checks that the package library matches `renv.lock`, runs the pipeline with `targets::tar_make()` and writes
-`outputs/session_info.txt`. A full run from scratch takes 3 to 4 hours on a computer with 8 cores; the twelve model
-scenarios run two at a time. Afterwards, `targets` re-runs only the steps whose script, inputs or outputs changed: for
-example, editing `manuscript/supplement.qmd` re-renders only the supplement, and editing `R/02_models.R` re-estimates the
-models and everything downstream of them. Nothing is cached by hand, so no step can reuse an outdated result.
-`targets::tar_visnetwork()` shows the dependency graph and `targets::tar_outdated()` lists what would run.
+## Requirements
 
-| Step (target) | Script | Output |
+- R 4.6.0 and the packages in `renv.lock` (installed by `renv::restore()`). On Windows, Rtools 4.6 if a package has to be
+  compiled.
+- Quarto 1.11 or later, only to render the manuscript and the supplement.
+- About 32 GB of memory: each model scenario uses 8 to 10 GB and two run at a time.
+- About 1.2 GB of disk for the zip files and the analysis file, plus the R packages.
+- Internet only to install the packages and download the data.
+- Tested on Windows 10 Pro for Workstations (build 19045), Intel Xeon E3-1575M (4 cores, 8 threads), 32 GB of memory.
+
+## Reproduce the analysis
+
+1. Get the code and open `sis-out-of-pocket-enaho-peru.Rproj` in RStudio (or start R in the folder).
+
+   ```sh
+   git clone https://github.com/psotob91/sis-out-of-pocket-enaho-peru
+   ```
+
+2. Install the package versions recorded in `renv.lock`.
+
+   ```r
+   renv::restore()
+   ```
+
+3. Download the 96 ENAHO zip files and place them as described in [Data](#data).
+
+4. Run everything, from the repository root.
+
+   ```sh
+   Rscript run_all.R
+   ```
+
+   `run_all.R` checks that the package library matches `renv.lock`, runs the pipeline (`targets::tar_make()`), writes
+   `outputs/session_info.txt` and compares the results with the published ones (`R/check_results.R`).
+
+| Step (target) | Script | Time | Output |
+|---|---|---|---|
+| `enaho_ok` | `_targets.R` | 10 s | sha256 check of the 96 zip files |
+| `base` | `R/01_build_analysis_file.R` | 5-7 min | `Data/analisis_final.rds`, `outputs/analysis_file_diagnostics.txt` |
+| `modelo_<scenario>` (12) | `R/02_models.R <scenario>` | 12-73 min each, two at a time; about 3.4 h in total | `outputs/models/{modelos,pesos,balance}_<scenario>.csv` |
+| `modelos_todos` | `R/02_models.R combine` | 10 s | `outputs/models/modelos_todos.csv`, `pesos_todos.csv` |
+| `flujo` | `R/03_flow_diagram.R` | 1 min | `outputs/tables/flujograma_conteos.csv`, `outputs/figures/flujograma.*` |
+| `descriptivas` | `R/04_descriptive_outputs.R` | 11 min | `outputs/tables/{descriptiva,balance_resumen,faltantes,gasto_distribucion}.csv`, `outputs/figures/{love_plot,soporte_comun}.*` |
+| `robustez` | `R/05_robustness.R` | 10 s | `outputs/tables/{valores_e,heterogeneidad,dos_partes}.csv` |
+| `forest` | `R/06_forest_plot.R` | 20 s | `outputs/figures/forest_efectos.*` |
+| `manuscrito`, `suplemento` | Quarto | 20-30 s each | `manuscript/manuscript.docx`, `manuscript/supplement.docx` |
+
+The scripts can also be run one by one with `Rscript`, in the order of the table.
+
+### What to expect
+
+`R/check_results.R` ends with `All results match the published ones.` Three numbers of the article, pooled period
+2007–2022, scenario `final` of `outputs/models/modelos_todos.csv` (rows `medida == "razon"`):
+
+| Outcome | Ratio with/without SIS (95% CI) |
+|---|---|
+| Individual out-of-pocket spending (`gbs`) | 0.85 (0.82 to 0.87) |
+| Household out-of-pocket spending (`gbs_fam`) | 0.85 (0.83 to 0.87) |
+| Catastrophic health spending (`gcs`) | 0.89 (0.86 to 0.93) |
+
+The analytic sample has 975,443 persons (`n_final` in `outputs/tables/flujograma_conteos.csv`).
+
+### Random numbers
+
+The analysis uses no random numbers: there is no bootstrap, sampling or simulation, so no seed is needed. Repeated runs
+give the same results up to about 1e-7 (relative), from the numerical optimization of the models.
+
+### What is saved and when steps are repeated
+
+`targets` stores the state of each step in `_targets/`. A later `Rscript run_all.R` re-runs only the steps whose script,
+inputs or outputs changed, and everything downstream of them: editing `manuscript/supplement.qmd` re-renders only the
+supplement; editing `R/02_models.R` re-estimates the twelve scenarios and everything after them. Nothing is cached by hand,
+so no step can reuse an outdated result. `targets::tar_outdated()` lists what would run and `targets::tar_visnetwork()`
+shows the dependency graph.
+
+## Tables and figures of the article
+
+| Table or figure | File | Script |
 |---|---|---|
-| `enaho_ok` | `_targets.R` | sha256 check of the 96 zip files |
-| `base` | `R/01_build_analysis_file.R` | `Data/analisis_final.rds`, `outputs/analysis_file_diagnostics.txt` |
-| `modelo_<scenario>` (12) | `R/02_models.R <scenario>` | `outputs/models/{modelos,pesos,balance}_<scenario>.csv` |
-| `modelos_todos` | `R/02_models.R combine` | `outputs/models/modelos_todos.csv`, `pesos_todos.csv` |
-| `flujo` | `R/03_flow_diagram.R` | `outputs/tables/flujograma_conteos.csv`, `outputs/figures/flujograma.*` |
-| `descriptivas` | `R/04_descriptive_outputs.R` | `outputs/tables/{descriptiva,balance_resumen,faltantes,gasto_distribucion}.csv`, `outputs/figures/{love_plot,soporte_comun}.*` |
-| `robustez` | `R/05_robustness.R` | `outputs/tables/{valores_e,heterogeneidad,dos_partes}.csv` |
-| `forest` | `R/06_forest_plot.R` | `outputs/figures/forest_efectos.*` |
-| `manuscrito`, `suplemento` | Quarto | `manuscript/manuscript.docx`, `manuscript/supplement.docx` |
+| Table 1. Characteristics of the study population | `outputs/tables/descriptiva.csv` | `R/04_descriptive_outputs.R` |
+| Figure 1. Selection of the study population | `outputs/figures/flujograma.{pdf,png,svg}` | `R/03_flow_diagram.R` |
+| Figure 2. Effect of SIS affiliation (forest plot) | `outputs/figures/forest_efectos.{pdf,png,tiff}` | `R/06_forest_plot.R` |
+| Table S1. Selection of the study population, by period | `outputs/tables/flujograma_conteos.csv` | `R/03_flow_diagram.R` |
+| Table S2. Consumer price index and PPP conversion factors | `config/conversion_factors_int2025.csv` | (input) |
+| Table S3. Covariates: source and coding | `manuscript/supplement.qmd` | (text) |
+| Table S4. Balance, weights and effective sample size | `outputs/tables/balance_resumen.csv` | `R/04_descriptive_outputs.R` |
+| Table S5. Domain, department, year and questionnaire | `outputs/tables/descriptiva.csv` | `R/04_descriptive_outputs.R` |
+| Table S6. Effects for all outcomes, pooled and by period | `outputs/models/modelos_todos.csv` (scenario `final`) | `R/02_models.R` |
+| Table S7. Crude outcomes by insurance status | `outputs/tables/descriptiva.csv`, `gasto_distribucion.csv` | `R/04_descriptive_outputs.R` |
+| Table S8. Sensitivity analyses | `outputs/models/modelos_todos.csv` (scenarios `sens_*`) | `R/02_models.R` |
+| Table S9. With and without permanent disability, 2014–2022 | `outputs/models/modelos_todos.csv` (`final_2014_2022`, `sens_discap_2014_2022`) | `R/02_models.R` |
+| Table S10. E-values | `outputs/tables/valores_e.csv` | `R/05_robustness.R` |
+| Table S11. Heterogeneity across periods | `outputs/tables/heterogeneidad.csv` | `R/05_robustness.R` |
+| Table S12. Two-part decomposition of individual spending | `outputs/tables/dos_partes.csv` | `R/05_robustness.R` |
+| Figure S1. Covariate balance | `outputs/figures/love_plot.{pdf,png,tiff}` | `R/04_descriptive_outputs.R` |
+| Figure S2. Distribution of the propensity score | `outputs/figures/soporte_comun.{pdf,png,tiff}` | `R/04_descriptive_outputs.R` |
 
-The scripts can also be run one by one with `Rscript` in the order of the table.
+Every number in the text of the manuscript and the supplement is inline code that reads these files
+(`manuscript/_helpers.R`); none is typed by hand.
 
-## Main definitions
+## How the results were checked
 
-Out-of-pocket spending is the sum of the sixteen health spending items of module 04: amounts with a four-week recall
-period are multiplied by 12, those with a three-month recall period by 4, and twelve-month amounts are kept (INEI
-convention; `R/check_recall_periods.R` verifies it against INEI's own annualized amounts). For the reduced telephone
-questionnaire of 2020 the three aggregate amounts are annualized the same way. Catastrophic health spending is household
-out-of-pocket spending of 40% or more of non-food monetary household spending; the Sustainable Development Goal
-indicator 3.8.2 uses 10% and 25% of total household spending. Exposure is affiliation with SIS only, compared with no
-insurance. Employment comes from the INEI labor force indicator `ocu500`, urban area is strata 1-5, and clusters are
-linked across years with six-digit codes. All definitions are documented at the top of `R/01_build_analysis_file.R`.
+On 17 December 2026 the whole pipeline was run from the 96 zip files, with no cached step, on the computer described in
+[Requirements](#requirements) (about 3.5 hours). The results were compared with those of the submitted manuscript:
 
-Amounts are deflated with the consumer price index of Peru and converted with the 2025 PPP conversion factor for private
-consumption (World Bank, World Development Indicators: FP.CPI.TOTL, PA.NUS.FCRF and PA.NUS.PRVT.PP, retrieved
-November 2026); the factors are in `config/conversion_factors_int2025.csv`.
+- the analysis file had the same 1,875,272 rows, in the same order, with identical values in every column used by the
+  analysis;
+- the 22 result tables (effects, weights and balance of the 12 scenarios, and the descriptive, flow and robustness
+  tables) had no number that differed by more than 1e-6 (relative; largest difference 3e-7);
+- the rendered text of the manuscript and of the supplement was identical, character by character.
 
-## Software
+Those results are frozen in `checks/published/`; `R/check_results.R` repeats the comparison after any new run.
 
-R 4.6.0 and Quarto 1.11.9; key packages WeightIt, cobalt, marginaleffects, rms, EValue and targets (exact versions in
-`renv.lock`; the session of the last run is in `outputs/session_info.txt`).
+## Cite
+
+Please cite the article and this repository. GitHub shows the citation of the repository under "Cite this repository"
+(from `CITATION.cff`). An archived version with a DOI will be added here when it is published.
+
+## Related repositories
+
+Studies of the same research programme on Peru's Comprehensive Health Insurance, with the same structure:
+
+- [sis-infant-mortality-peru](https://github.com/psotob91/sis-infant-mortality-peru): SIS affiliation during pregnancy
+  and infant mortality (ENDES 2010–2024).
+- [sis-maternal-health-services-peru](https://github.com/psotob91/sis-maternal-health-services-peru): SIS affiliation
+  and maternal-perinatal health service use (ENDES 2016–2022).
+
+## Questions and errors
+
+Please open an issue at <https://github.com/psotob91/sis-out-of-pocket-enaho-peru/issues>. Maintainer: Percy
+Soto-Becerra.
 
 ## Licence
 
-Code: MIT (`LICENSE`). Aggregated results, figures, conversion factors and manuscript text: CC BY 4.0
-(`LICENSE-CC-BY-4.0.md`). ENAHO microdata: INEI, subject to INEI's terms of use.
+Code: MIT (`LICENSE`). Aggregated results, figures, conversion factors and text of the manuscript and the supplement:
+CC BY 4.0 (`LICENSE-CC-BY-4.0.md`). ENAHO microdata: INEI, subject to INEI's terms of use.

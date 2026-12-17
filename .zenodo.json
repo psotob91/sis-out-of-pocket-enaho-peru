@@ -3,10 +3,26 @@
   "upload_type": "software",
   "description": "R code (targets pipeline, renv) and aggregated results that reproduce the analyses of the article on the effect of affiliation with Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending, using the National Household Survey (ENAHO, INEI) 2007-2022. The public ENAHO microdata are not redistributed; the repository lists the URL and sha256 of every input file.",
   "creators": [
-    {"name": "Soto-Becerra, Percy", "orcid": "0000-0001-5332-9254", "affiliation": "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru; Universidad Privada del Norte, Peru"},
-    {"name": "Espinoza, Oswaldo", "orcid": "0009-0002-9746-8111", "affiliation": "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru"}
+    {
+      "name": "Soto-Becerra, Percy",
+      "orcid": "0000-0001-5332-9254",
+      "affiliation": "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru; Universidad Privada del Norte, Peru"
+    },
+    {
+      "name": "Espinoza, Oswaldo",
+      "orcid": "0009-0002-9746-8111",
+      "affiliation": "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru"
+    }
   ],
   "license": "MIT",
   "access_right": "open",
-  "keywords": ["out-of-pocket health spending", "catastrophic health expenditure", "health insurance", "propensity score", "ENAHO", "Peru"]
+  "keywords": [
+    "out-of-pocket health spending",
+    "catastrophic health expenditure",
+    "health insurance",
+    "propensity score",
+    "ENAHO",
+    "Peru"
+  ],
+  "version": "1.0.0"
 }

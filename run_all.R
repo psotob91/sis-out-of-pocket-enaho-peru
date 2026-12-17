@@ -12,3 +12,4 @@ writeLines(c(paste("Run finished:", format(Sys.time(), "%Y-%m-%d %H:%M %Z")),
              paste("Quarto:", tryCatch(as.character(quarto::quarto_version()), error = function(e) "not found")), "",
              capture.output(sessionInfo())), "outputs/session_info.txt")
 print(targets::tar_progress_summary())
+source("R/check_results.R")   # compares the regenerated results with checks/published/
