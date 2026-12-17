@@ -11,7 +11,7 @@
 # Usage, from the repository root:
 #   Rscript R/download_enaho.R            # all files
 #   Rscript R/download_enaho.R 2007 2008  # only some years
-# Uses only base R and the digest package (in renv.lock).
+# Waits 5 seconds after each download. Uses only base R and the digest package (in renv.lock).
 
 man <- read.csv("config/enaho_inputs_sha256.csv", stringsAsFactors = FALSE)
 anios <- commandArgs(trailingOnly = TRUE)
@@ -33,6 +33,7 @@ for (i in seq_len(nrow(man))) {
   else if (sha(tmp) == man$sha256[i]) { file.rename(tmp, destino); estado[i] <- "downloaded" }
   else { file.rename(tmp, paste0(destino, ".mismatch")); estado[i] <- "SHA256 DIFFERS" }
   cat(sprintf("%-24s %s\n", man$archivo[i], estado[i]))
+  Sys.sleep(5)   # pause between downloads, so as not to overload the INEI server
 }
 cat("\n"); print(table(estado))
 malos <- man$archivo[!estado %in% c("already there", "downloaded")]

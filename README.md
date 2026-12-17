@@ -100,6 +100,10 @@ occasionally replaces files; with a replaced file the results may differ from th
    Rscript R/download_enaho.R
    ```
 
+   The script waits 5 seconds after each download. It was tested on 17 December 2026 with the six files of 2007, in an
+   empty folder: one file already present was skipped and five were downloaded from INEI with the expected sha256. The
+   other years were not downloaded in that test.
+
 4. Run everything, from the repository root.
 
    ```sh
