@@ -1,5 +1,6 @@
 # SIS affiliation and out-of-pocket health spending in Peru (ENAHO 2007–2022)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25330633.svg)](https://doi.org/10.5281/zenodo.25330633)
 [![Code licence: MIT](https://img.shields.io/badge/code%20licence-MIT-blue.svg)](LICENSE)
 [![Results licence: CC BY 4.0](https://img.shields.io/badge/results%20licence-CC%20BY%204.0-lightgrey.svg)](LICENSE-CC-BY-4.0.md)
 
@@ -195,8 +196,14 @@ Those results are frozen in `checks/published/`; `R/check_results.R` repeats the
 
 ## Cite
 
-Please cite the article and this repository. GitHub shows the citation of the repository under "Cite this repository"
-(from `CITATION.cff`). An archived version with a DOI will be added here when it is published.
+Please cite the article and the archived code:
+
+> Soto-Becerra P, Espinoza O. *Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic
+> health spending, 2007-2022: analysis code and aggregated results* (version 1.0.0). Zenodo; 2026.
+> https://doi.org/10.5281/zenodo.25330634
+
+That DOI identifies version 1.0.0, the one used for the article. https://doi.org/10.5281/zenodo.25330633 always leads to
+the latest version. GitHub also shows the citation under "Cite this repository" (from `CITATION.cff`).
 
 ## Contributions
 
