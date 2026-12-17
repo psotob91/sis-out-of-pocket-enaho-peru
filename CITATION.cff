@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, please cite the archived release (Zenodo DOI) and the article."
+title: "Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending, 2007-2022: analysis code and aggregated results"
+type: software
+authors:
+  - family-names: Soto-Becerra
+    given-names: Percy
+    orcid: "https://orcid.org/0000-0001-5332-9254"
+    affiliation: "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru; Universidad Privada del Norte, Peru"
+  - family-names: Espinoza
+    given-names: Oswaldo
+    orcid: "https://orcid.org/0009-0002-9746-8111"
+    affiliation: "Escuela Nacional de Salud Pública (ENSAP), Ministerio de Salud, Peru"
+repository-code: "https://github.com/psotob91/sis-out-of-pocket-enaho-peru"
+license: MIT
+version: "1.0.0"
+keywords:
+  - out-of-pocket health spending
+  - catastrophic health expenditure
+  - health insurance
+  - propensity score
+  - ENAHO
+  - Peru

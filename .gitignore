@@ -1,0 +1,17 @@
+# data (public ENAHO microdata are not redistributed; see README) and everything the pipeline regenerates
+Data/
+_targets/
+outputs/logs/
+outputs/analysis_file_diagnostics.txt
+manuscript/*.docx
+!manuscript/template.docx
+manuscript/*_files/
+# R and renv
+.Rhistory
+.RData
+.Rproj.user/
+.Renviron
+renv/library/
+renv/staging/
+renv/local/
+*.log

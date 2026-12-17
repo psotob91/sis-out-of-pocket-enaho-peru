@@ -1,0 +1,327 @@
+---
+title: "Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending: A propensity score analysis of the National Household Survey, 2007–2022"
+format:
+  docx:
+    number-sections: true
+    reference-doc: template.docx
+    highlight-style: monochrome
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+<!-- Every number is inline code read from the analysis outputs (manuscript/_helpers.R). -->
+
+```{r}
+RAIZ <- ".."
+source("_helpers.R")
+E <- function(per, out, esc = "final") ef(esc, per, out)
+A <- lapply(setNames(nm = c("gbs", "gbs_fam", "gcs", "sdg10", "sdg25", "gbs_pos", "gbs_4s")), function(o) E("conjunto", o))
+hp <- function(o, m = "ln_razon") { p <- het$p[het$outcome == o & het$medida == m]; if (p < 0.001) "p < 0.001" else paste("p =", formatC(p, format = "f", digits = 3)) }
+vev <- function(o, col = "valor_e", per = "conjunto") fd(ve[[col]][ve$outcome == o & ve$periodo == per], 2)
+dq <- function(y, gr, col) dist[[col]][dist$desenlace == y & grepl(gr, dist$grupo)]
+dpc <- dp[dp$periodo == "conjunto", ]; dp3 <- dp[dp$periodo == "p3", ]
+phh <- pes[pes$escenario == "sens_hogar_homogeneo" & pes$periodo == "conjunto", ]
+stopifnot(nrow(phh) == 1, phh$smd_max_pond > 0.1, dp3$razon_p_li >= 1)   # lo que el texto afirma de estos dos analisis
+S <- function(esc, out = "gbs", per = "conjunto") rrt(ef(esc, per, out))
+SEC <- c("Complete secondary", "Incomplete non-university higher", "Complete non-university higher", "Incomplete university", "Complete university", "Postgraduate")
+POB <- c("Extremely poor", "Poor, not extremely")
+P3 <- c("p1", "p2", "p3")
+G <- lapply(setNames(nm = P3), function(pp) E(pp, "gbs")); Fm <- lapply(setNames(nm = P3), function(pp) E(pp, "gbs_fam")); K <- lapply(setNames(nm = P3), function(pp) E(pp, "gcs"))
+# sensibilidades del periodo conjunto (razon del gasto individual), salvo las que cambian de desenlace o de periodo
+SENS <- c("sens_sin_comorb", "sens_sin_mujer_14_49", "sens_sin_reducido", "sens_trunc99", "sens_winsor99", "sens_cluster_anio")
+SH <- ef("sens_ps_sin_hogar", "conjunto", "gbs"); SC <- ef("sens_sin_comorb", "conjunto", "gbs"); HH <- lapply(setNames(nm = P3), function(pp) ef("sens_hogar_homogeneo", pp, "gbs_fam"))
+rs <- sapply(SENS, function(e) ef(e, "conjunto", "gbs")$rr[1]); rs12 <- ef("sens_sin_item12", "conjunto", "gbs_s12")$rr[1]
+rk <- sapply(c("sens_ps_sin_hogar", "sens_sin_comorb", "sens_sin_mujer_14_49", "sens_sin_reducido", "sens_trunc99", "sens_cluster_anio", "sens_hogar_homogeneo"), function(e) ef(e, "conjunto", "gcs")$rr[1])
+rango <- function(x) sprintf("%s to %s", fd(min(x), 2), fd(max(x), 2))
+d14 <- ef("final_2014_2022", "p2014_2022", "gbs"); d14d <- ef("sens_discap_2014_2022", "p2014_2022", "gbs")
+# El texto afirma lo siguiente; si los resultados cambian, el documento no se genera y hay que revisar la redaccion.
+stopifnot(
+  A$gbs$rr[3] < 1, A$gbs_fam$rr[3] < 1, A$gcs$rr[3] < 1, A$sdg10$rr[3] < 1, A$sdg25$rr[3] < 1,       # reducciones en el periodo conjunto
+  all(sapply(G, function(x) x$rr[3] < 1)), all(sapply(Fm, function(x) x$rr[3] < 1)),                 # y en cada periodo (gasto)
+  G$p2$rr[1] < G$p1$rr[1], G$p1$rr[1] < G$p3$rr[1],                                                  # mayor en 2012-2019, menor en 2020-2022
+  K$p2$rr[1] < K$p3$rr[1], K$p1$rr[3] < 1, K$p2$rr[3] < 1,
+  A$gcs$cr_con > A$gcs$cr_sin - 0.5,                                                                 # riesgo crudo de gasto catastrofico no menor en afiliados
+  A$gbs_pos$rr[1] < 1, dpc$razon_cond < 1,                                                            # dos partes
+  all(bal$n_vars_smd_mayor_010 == 0),                                                                 # balance
+  max(abs(c(rs, rs12) - A$gbs$rr[1])) < 0.05, max(abs(rk - A$gcs$rr[1])) < 0.08,                      # sensibilidades cercanas al principal
+  SH$rr[1] < A$gbs$rr[1] - 0.03, SC$rr[1] > A$gbs$rr[1] + 0.02,                                      # sin hogar: mas proteccion; sin enfermedad cronica: menos
+  all(sapply(c(rs, rs12), function(z) z < 1)), K$p3$rr[3] > 1,                                        # en 2020-2022 el IC del gasto catastrofico incluye 1
+  dd("comorb") > dd("comorb", col = "est_ninguno"),
+  het$p[het$outcome == "gbs" & het$medida == "ln_razon"] < 0.05)
+```
+
+# Abstract {.unnumbered}
+
+Whether public health insurance protects people from out-of-pocket health spending when public services are under-resourced is uncertain. We estimated the effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending among its affiliates. We pooled the National Household Survey of 2007-2022 and compared persons aged 14 years or older affiliated only with SIS (n = `r n0(tot$n_sis)`) with uninsured persons (n = `r n0(tot$n_ninguno)`), weighted by a propensity score with individual, household and dwelling characteristics, combined with the survey weights. Spending was annualized and expressed in 2025 international dollars (Int\$). Catastrophic health spending was household out-of-pocket spending of 40% or more of non-food spending. SIS affiliates spent Int\$ `r fd(A$gbs$con[1], 0)` per person per year; had they been uninsured, they would have spent an estimated Int\$ `r fd(A$gbs$sin[1], 0)` (difference `r enp(ic(A$gbs$dif, 0))`; ratio `r enp(rrt(A$gbs))`). Household spending was Int\$ `r fd(A$gbs_fam$con[1], 0)` versus Int\$ `r fd(A$gbs_fam$sin[1], 0)` (ratio `r enp(rrt(A$gbs_fam))`), and catastrophic health spending `r fd(A$gcs$con[1])`% versus `r fd(A$gcs$sin[1])`% (risk ratio `r enp(rrt(A$gcs))`). The ratio for individual spending was `r fd(G$p1$rr[1], 2)` in 2007-2011, `r fd(G$p2$rr[1], 2)` in 2012-2019 and `r fd(G$p3$rr[1], 2)` in 2020-2022. Without household composition and dwelling characteristics in the propensity score, the ratio was `r fd(SH$rr[1], 2)`; the E-value of the main estimate was `r vev("gbs")`. If there is no unmeasured confounding, SIS affiliation reduced out-of-pocket spending by about `r pct0(A$gbs)` and the risk of catastrophic health spending by about `r pct0(A$gcs)`, less so in 2020-2022. Affiliates nevertheless paid about `r fd(100 * A$gbs$rr[1], 0)`% of what they would have spent without insurance.
+
+**Keywords:** Out-of-pocket health spending; Catastrophic health spending; Health insurance; Universal health coverage; Propensity score; Peru
+
+{{< pagebreak >}}
+
+# Introduction
+
+Out-of-pocket health spending comprises the direct payments that people make to health care providers at the time of service use, excluding prepayment such as taxes or insurance premiums and net of any reimbursement (Pan American Health Organization, 2021). When these payments are large relative to the resources of the household, they are called catastrophic. An estimated 808 million people incurred catastrophic health spending in 2010, defined as out-of-pocket spending above 10% of household consumption or income, including 88.3 million people (14.8% of the population) in Latin America and the Caribbean (Wagstaff et al., 2018).
+
+In Peru, out-of-pocket spending fell from 43.4% of current health expenditure in 2008 to 27.0% in 2022 (World Bank, n.d.-b), and both the median household out-of-pocket payment and the incidence of catastrophic spending declined between 2008 and 2017 (Hernández-Vásquez et al., 2020). Even so, 8.7% of households in 2019 and 9.6% in 2020 spent more than 10% of their consumption on health (Haakenstad et al., 2023). The Comprehensive Health Insurance (Seguro Integral de Salud, SIS) is the public insurance scheme created in 2002 (Atun et al., 2015); its subsidized regime targets poor households without formal employment (Bernal et al., 2017). SIS expanded after the Universal Health Insurance Framework Law of 2009 (Wilson et al., 2009) and the health sector reform launched in 2013, which increased its coverage and financing (Mendoza-Arana et al., 2018; Velásquez et al., 2016). According to the National Household Survey, the proportion of the population with any health insurance rose from 60.5% in 2009 to 76.4% in 2017, and SIS coverage rose from 34.0% to 47.0% (Mezones-Holguín et al., 2019). In November 2019, an emergency decree authorized SIS to enroll every resident without health insurance, regardless of socioeconomic classification (Presidencia de la República del Perú, 2019).
+
+Insurance is expected to reduce out-of-pocket spending, but the share of the population covered by insurance is a poor indicator of financial protection (Wagstaff et al., 2018). Insurance lowers the price of care at the point of use and can therefore increase use; when the facilities that the insurer finances cannot supply the consultations, tests or medicines that are prescribed, insured people may pay for them elsewhere (Bernal et al., 2017; Neelsen & O'Donnell, 2017). In Peru, between 2006 and 2015, SIS affiliation rose from 19.4% to 50.2% of the population, whereas the share of affiliates who sought care in public facilities fell from 44.9% to 31.7% (Gutiérrez et al., 2018). Half of primary care centers have no physician (Carrillo-Larco et al., 2022), and out-of-pocket spending remained high after the 2013 reform (Mendoza-Arana et al., 2018). In 2020, spending above 10% of household consumption was as frequent among households with at least one insured member (9.6%) as among households without insured members (9.3%), whereas in 2019 it had been less frequent among the former (8.6% versus 10.1%) (Haakenstad et al., 2023). Whether SIS reduces the out-of-pocket spending of its affiliates is therefore an empirical question.
+
+The evidence on this question is scarce and not consistent. In cross-sectional analyses of the National Household Survey, SIS affiliation was associated with lower out-of-pocket spending among poor persons who used public facilities and reported some spending in 2010-2014 (Petrera Pavone & Jiménez Sánchez, 2018), and households with members covered by any health insurance had lower odds of catastrophic spending in 2016 (Proaño Falconi & Bernabé, 2018); neither study was designed to estimate a causal effect. In an analysis of the 2004-2006 survey panel, SIS coverage reduced the probability of any out-of-pocket payment among persons who received formal care (Bitrán et al., 2010). Three quasi-experimental studies evaluated SIS in specific populations and years. An instrumental variable analysis of the 2005 survey found that SIS reduced the probability of any out-of-pocket spending but not the probability of catastrophic spending (Alarcon Espinoza, 2021). A difference-in-differences evaluation of the 2007 extension of SIS to poor adults found greater use of outpatient care and medicines, no significant change in mean out-of-pocket spending, and reductions of up to 25% in the upper quarter of the spending distribution (Neelsen & O'Donnell, 2017). A regression discontinuity study of households near the eligibility threshold in Lima in 2011 found that SIS coverage increased health care use, mean out-of-pocket spending, and the probability that out-of-pocket spending exceeded given shares of household income (Bernal et al., 2017). For 2020, out-of-pocket spending changed similarly among people with any health insurance and among the uninsured after the national lockdown (Hernández-Vásquez et al., 2022). None of these studies estimated the effect of SIS among its affiliates nationwide, and the quasi-experimental evaluations of SIS used data from 2011 or earlier, before the 2013 reform, the 2019 extension of eligibility and the COVID-19 pandemic. To our knowledge, later years have been examined in a working paper on the 2014-2018 survey panel (García & Rojas, 2021) and in two master's theses, not peer reviewed, on households of Lima and Callao (Mosqueira Lovón, 2026) and on the 2019 extension of eligibility (Mercado Rojas, 2026).
+
+We aimed to estimate the effect of SIS affiliation on individual and household out-of-pocket health spending and on catastrophic health spending among SIS affiliates aged 14 years or older in Peru between 2007 and 2022, overall and in three periods defined by changes in insurance policy, using uninsured persons as the comparison group.
+
+# Methods
+
+## Study design and data source
+
+We conducted an observational study of repeated cross-sectional surveys. We estimated the effect of SIS affiliation by comparing SIS affiliates with uninsured persons made comparable in their measured characteristics through propensity score weighting; Section 2.7 states the assumptions under which this comparison has a causal interpretation. Reporting follows the STROBE statement for cross-sectional studies (checklist provided as a separate file).
+
+We used the National Household Survey on Living Conditions and Poverty (Encuesta Nacional de Hogares, ENAHO), conducted continuously throughout each year by the National Institute of Statistics and Informatics of Peru (INEI) (Instituto Nacional de Estadística e Informática, n.d.-a). Its target population is the usual residents of private dwellings in urban and rural areas of the 24 departments and Callao; people living in collective dwellings and military barracks are excluded. ENAHO draws a stratified, multistage area probability sample, independent in each department and representative at the national, urban, rural and departmental levels. The same clusters of about 100 to 140 dwellings are visited every year and, since 2008, about one third of the sampled dwellings form a panel that is re-interviewed annually (Instituto Nacional de Estadística e Informática, n.d.-b). Interviews were face to face until March 15, 2020; from March 16 to September 30, 2020, INEI administered a reduced questionnaire by telephone, and in 2021-2022 interviews combined face-to-face and telephone contact (Instituto Nacional de Estadística e Informática, n.d.-c). We pooled the annual surveys from 2007 to 2022 and linked, at the person level, the files on household members, education, health and employment with the dwelling and household file and the household summary of income and expenditure. Supplementary Section 1 describes the survey in more detail.
+
+We analyzed the pooled period and three periods defined by milestones of insurance policy. In 2007-2011, SIS covered a list of prioritized health interventions, and the Universal Health Insurance Framework Law was enacted in 2009 (Ministerio de Salud, 2012; Wilson et al., 2009). In 2012, a supreme decree authorized SIS to replace that list nationwide with the Essential Health Insurance Plan, which had applied in pilot areas since 2009 (Ministerio de Salud, 2012); in the same year, the household targeting index that determines eligibility for subsidized affiliation, used in Lima since 2011, was extended to the rest of the country (Bernal et al., 2017), and the health sector reform of 2013 expanded SIS coverage and financing (Velásquez et al., 2016). From November 2019, SIS could enroll every resident without health insurance (Presidencia de la República del Perú, 2019), and from March 2020 the COVID-19 pandemic and the national health emergency disrupted the use of health services (Huicho et al., 2024).
+
+## Study population
+
+We included usual household members aged 14 years or older who were affiliated only with SIS or had no health insurance. Persons with any other insurance (social security [EsSalud], armed forces or police insurance, private insurance or other schemes), alone or together with SIS, were excluded, as were persons without a record in the health module. Because part of the sample is a panel, a person can be observed in more than one year; counts refer to person-year observations. The lower age limit reflects the employment questions of ENAHO, which are asked from age 14.
+
+## Exposure
+
+Insurance status was taken from the health module question on current affiliation with each type of health insurance. The exposed group comprised persons who reported affiliation with SIS and with no other scheme. The comparison group comprised persons without any health insurance: in 2007-2011, those who marked the option "not affiliated", and from 2012, when each scheme is asked as a separate yes-or-no question, those who answered "no" to every scheme. Affiliation refers to the day of the interview; the date of affiliation is not recorded.
+
+## Outcomes
+
+The primary outcome was annual individual out-of-pocket health spending: the amounts paid by household members for a person's consultations, medicines, laboratory tests, X-rays and other examinations, dental and eye care, glasses, vaccines, child health checks, contraceptives, other health expenses, hospitalization, surgery, pregnancy check-ups and childbirth care. Following INEI, amounts with a four-week recall period were multiplied by 12, those with a three-month recall period by 4, and those with a twelve-month recall period were kept unchanged. An amount is recorded only when a household member paid for the item, so persons without a recorded amount were assigned zero. In most interviews with the reduced questionnaire, the itemized amounts were replaced by one total per recall period, which we annualized with the same multipliers (Supplementary Section 3.2). Amounts were expressed at 2025 prices with the consumer price index of Peru and converted to international dollars (Int\$) with the 2025 purchasing power parity conversion factor for private consumption, which the World Bank extrapolates from the 2021 benchmark of the International Comparison Program (World Bank, n.d.-a; Supplementary Table S2).
+
+The secondary outcomes were defined for the household and assigned to each of its members, so that a household contributes once for each of its members in the study population. Annual household out-of-pocket health spending was the sum of the individual spending of all household members, whatever their age or insurance. Catastrophic health spending was defined as household out-of-pocket health spending equal to or greater than 40% of household non-food spending, that is, monetary household spending minus monetary spending on food. Non-food spending is a common approximation of the capacity to pay of the household (O'Donnell et al., 2008); the definition of the World Health Organization instead subtracts a subsistence allowance derived from food shares (Xu, 2005). Because other studies of Peru use the thresholds of the original Sustainable Development Goal indicator 3.8.2, we also report household out-of-pocket spending of at least 10% and at least 25% of total household spending (World Health Organization & World Bank, 2025). To describe where differences in mean spending arise, we additionally analyzed the probability of any individual out-of-pocket spending in the year and the spending on the items with a four-week recall period, for which affiliation on the day of the interview is more likely to have preceded the spending.
+
+We designated the effect on individual out-of-pocket spending in the pooled period as the primary analysis. The other outcomes and the estimates by period are secondary, and we did not adjust for multiple comparisons.
+
+## Covariates
+
+We selected covariates as potential confounders, that is, common causes of SIS affiliation and health spending that were available in all survey years, and did not adjust for variables believed to affect only affiliation (Myers et al., 2011). Eligibility for subsidized SIS affiliation has been determined by a household targeting index that combines housing, asset, human capital and other household characteristics (Bernal et al., 2017), and before its introduction by a means test at health facilities (Neelsen & O'Donnell, 2017). These characteristics also determine the ability to pay for health care, so we included the household and dwelling characteristics that ENAHO records in every year. The covariates were age, sex, marital status, educational level, mother tongue, employment status (employed, unemployed, not in the labor force), self-reported chronic disease, annual household income, number of household members, number of members younger than 5 years and aged 5-13 years, main material of the walls and the floor of the dwelling, water supply, sanitation, electricity, overcrowding, area of residence (urban or rural), geographic domain, department and survey year. In the analyses that include 2020-2022, the type of questionnaire (full, reduced with aggregate amounts, reduced with itemized amounts) was added. Poverty status was not used as a covariate because INEI derives it from household spending, which includes health spending; we used it to describe the population and to check balance. Supplementary Table S3 gives the source and coding of each covariate.
+
+## Missing data
+
+We conducted a complete-case analysis. Of the `r n0(tot$n_elegibles)` persons aged 14 years or older who were affiliated only with SIS or uninsured, `r n0(tot$ex_faltantes)` (`r fd(100 * tot$ex_faltantes / tot$n_elegibles, 2)`%) had a missing value in at least one covariate and were excluded. Catastrophic health spending could not be computed for `r n0(falt$gcs_na)` persons whose household had no positive non-food spending; they were excluded from that outcome only.
+
+## Statistical analysis
+
+The estimand was the average treatment effect on the treated: among persons aged 14 years or older affiliated only with SIS, the contrast between their mean outcome and the mean outcome they would have had without health insurance. For the household outcomes, the contrast refers to the household of each affiliate, with the insurance of the other members as observed. This contrast has a causal interpretation if, given the covariates, affiliation is independent of the spending that affiliates would have had without insurance (no unmeasured confounding), if every affiliate had a positive probability of being uninsured, and if the propensity score model is correctly specified (Cole & Hernán, 2008).
+
+The propensity score was estimated with a logistic regression of SIS affiliation on all covariates, weighted by the survey weight (Ridgeway et al., 2015), with restricted cubic splines with five knots for age and income (Harrell, 2015). SIS affiliates received a weight of 1 and uninsured persons a weight of e/(1 − e), where e is the propensity score, which targets the average treatment effect on the treated (Austin, 2011; Li et al., 2018); these weights were multiplied by the survey weight (DuGoff et al., 2014; Ridgeway et al., 2015). We assessed covariate balance with standardized mean differences, using the conventional threshold of 0.1 (Austin, 2009; Austin & Stuart, 2015), and with the Kolmogorov-Smirnov statistic for age and income; we assessed overlap with the distribution of the propensity score in both groups and with the effective sample size of the weighted comparison group (Greifer, 2026a). No observations were excluded for lack of overlap and weights were not truncated.
+
+For each outcome, we fitted a weighted generalized linear model with SIS affiliation as the only regressor: linear for spending and logistic for the binary outcomes. From each model we obtained the mean spending, or the risk, of SIS affiliates with SIS and the estimated mean or risk without SIS, their difference and their ratio. We modeled mean spending, without transforming or trimming extreme values, because the mean determines the total amount that households pay; weighted means require no distributional assumption. Variances were estimated by M-estimation (Stefanski & Boos, 2002), stacking the estimating equations of the propensity score and outcome models so that the estimation of the propensity score is taken into account (Lunceford & Davidian, 2004; Reifeis & Hudgens, 2022), as implemented in the WeightIt package (Greifer, 2026b). Standard errors were clustered by sampling cluster, pooled across years, so that persons interviewed in the same cluster in the same or different years, including panel respondents, were treated as correlated. Sampling strata were not included in the variance estimation. Confidence intervals for differences and ratios used the delta method, with ratios on the log scale.
+
+We conducted the analysis for the pooled period and separately for each period, re-estimating the propensity score in each. We compared the three period-specific estimates with Cochran's Q test.
+
+In sensitivity analyses, we (i) removed household composition and dwelling characteristics from the propensity score; (ii) removed chronic disease, because a self-reported diagnosis may partly be a consequence of access to care; (iii) excluded women aged 14-49 years, because pregnancy, a likely confounder, is not recorded in ENAHO; (iv) excluded persons interviewed with a reduced questionnaire; (v) excluded the item "other health expenses" from spending, among persons with the full questionnaire, because its frequency more than doubled from the last quarter of 2020; (vi) restricted the household outcomes to households in which all persons of the study population had the same insurance status; (vii) truncated the propensity score weights at the 99th percentile; (viii) winsorized spending at the 99th percentile of each year; (ix) clustered standard errors by cluster within year; and (x) added permanent disability, recorded from 2014, for 2014-2022. To quantify sensitivity to unmeasured confounding, we computed E-values for the ratios of means and the risk ratios (VanderWeele & Ding, 2017).
+
+Analyses used R version `r paste(R.version$major, R.version$minor, sep = '.')` (R Core Team, 2026) with the WeightIt, cobalt and marginaleffects packages (Arel-Bundock et al., 2024; Greifer, 2026a, 2026b).
+
+## Ethical considerations
+
+The Research Ethics Committee of [blinded for review] approved the study as research involving no risk to participants (approval reference blinded for review). Informed consent was not required because the study used publicly available secondary data that INEI anonymizes before release.
+
+# Results
+
+## Study population
+
+The 2007-2022 surveys included `r n0(tot$n_total)` persons, of whom `r n0(tot$n_14mas)` were aged 14 years or older. Of these, `r n0(tot$n_elegibles)` were affiliated only with SIS or had no health insurance, and `r n0(tot$n_final)` had complete covariates and formed the study population: `r n0(tot$n_sis)` SIS affiliates and `r n0(tot$n_ninguno)` uninsured persons, interviewed in `r n0(falt$n_conglomerados)` sampling clusters (Figure 1; Supplementary Table S1). SIS affiliates were `r fd(bb("pct_sis_pond", "p1"))`% of the weighted study population in 2007-2011, `r fd(bb("pct_sis_pond", "p2"))`% in 2012-2019 and `r fd(bb("pct_sis_pond", "p3"))`% in 2020-2022. A reduced questionnaire was used for `r n0(tot$n_final_reducido)` persons (`r fd(100 * tot$n_final_reducido / tot$n_final)`% of the sample), in 2020 and early 2021.
+
+SIS affiliates differed from uninsured persons in most characteristics (Table 1). They were more often women (`r fd(dd("sex"))`% versus `r fd(dd("sex", col = "est_ninguno"))`%), lived more often in rural areas (`r fd(dd("area"))`% versus `r fd(dd("area", col = "est_ninguno"))`%), more often had Quechua or Aymara as their mother tongue (`r fd(dd("etnia", "Quechua or Aymara"))`% versus `r fd(dd("etnia", "Quechua or Aymara", "est_ninguno"))`%) and less often had completed secondary education (`r fd(dd("educ", SEC))`% versus `r fd(dd("educ", SEC, "est_ninguno"))`%). Their mean annual household income was Int\$ `r n0(dd("wealth"))`, compared with Int\$ `r n0(dd("wealth", col = "est_ninguno"))` among uninsured persons, and `r fd(dd("rique", POB))`% of them were poor, compared with `r fd(dd("rique", POB, "est_ninguno"))`%. A chronic disease was reported by `r fd(dd("comorb"))`% of SIS affiliates and `r fd(dd("comorb", col = "est_ninguno"))`% of uninsured persons.
+
+## Covariate balance and overlap
+
+Before propensity score weighting, the largest absolute standardized mean difference among the `r bb("n_cov_ps")` terms of the propensity score was `r fd(bb("max_smd_sin_ponderar"), 2)`. After weighting, it was at most `r fd(max(bal$max_smd_ponderado), 2)` in the pooled period and in each period, with no term above 0.1 (Supplementary Figure S1; Supplementary Table S4). Poverty status, which was not in the propensity score, had a largest standardized mean difference of `r fd(bb("max_smd_pobreza_cruda"), 2)` before and `r fd(bb("max_smd_pobreza_pond"), 2)` after weighting. The propensity score distributions of the two groups overlapped over almost their whole range (Supplementary Figure S2). The largest propensity score weight among uninsured persons was `r fd(bb("peso_max_control"))` and the 99th percentile was `r fd(bb("peso_ps_p99"))`; the effective sample size of the uninsured group was `r n0(bb("ess_ninguno_sin_ps"))` with the survey weights alone and `r n0(bb("ess_ninguno"))` after propensity score weighting.
+
+## Effect of SIS affiliation in 2007-2022
+
+Without adjustment, mean annual individual out-of-pocket spending was Int\$ `r fd(A$gbs$cr_con, 0)` among SIS affiliates and Int\$ `r fd(A$gbs$cr_sin, 0)` among uninsured persons (Supplementary Table S7). After weighting, the estimated mean spending that SIS affiliates would have had without insurance was Int\$ `r ic(A$gbs$sin)`. The difference was Int\$ `r ic(A$gbs$dif)` per person per year, and the ratio of means was `r rrt(A$gbs)`, a reduction of `r pct0(A$gbs)` (Figure 2; Supplementary Table S6).
+
+Mean annual household out-of-pocket spending of SIS affiliates was Int\$ `r fd(A$gbs_fam$con[1], 0)`, compared with an estimated Int\$ `r ic(A$gbs_fam$sin, 0)` without SIS: a difference of Int\$ `r ic(A$gbs_fam$dif, 0)` and a ratio of `r rrt(A$gbs_fam)`.
+
+The crude percentage of persons living in a household with catastrophic health spending was `r fd(A$gcs$cr_con, 2)`% among SIS affiliates and `r fd(A$gcs$cr_sin, 2)`% among uninsured persons. After weighting, the estimated percentage that SIS affiliates would have had without insurance was `r ic(A$gcs$sin, 2, TRUE)`, which gives a difference of `r ic(A$gcs$dif, 2)` percentage points and a risk ratio of `r rrt(A$gcs)`. With the thresholds of 10% and 25% of total household spending, the percentages were `r fd(A$sdg10$con[1])`% with SIS versus `r fd(A$sdg10$sin[1])`% without SIS (risk ratio `r enp(rrt(A$sdg10))`) and `r fd(A$sdg25$con[1], 2)`% versus `r fd(A$sdg25$sin[1], 2)`% (risk ratio `r enp(rrt(A$sdg25))`).
+
+The lower mean individual spending reflected both a lower probability of spending and lower amounts. In the year, `r fd(100 * dpc$p_con)`% of SIS affiliates had some out-of-pocket spending, compared with an estimated `r fd(100 * dpc$p_sin)`% without SIS (ratio `r enp(ic(c(dpc$razon_p, dpc$razon_p_li, dpc$razon_p_ls), 2))`), and among persons with some spending the mean was Int\$ `r fd(dpc$media_cond_con, 0)` versus Int\$ `r fd(dpc$media_cond_sin, 0)` (ratio `r fd(dpc$razon_cond, 2)`; a descriptive decomposition, not a causal contrast; Supplementary Table S12). For the items with a four-week recall period (consultations, medicines, tests and other examinations), the ratio of means was `r rrt(A$gbs_4s)`.
+
+## Effect by period
+
+Spending was lower with SIS in the three periods, and the size of the relative reduction differed among them (Figure 2; Supplementary Table S6). For individual out-of-pocket spending, the ratio of means was `r rrt(G$p1)` in 2007-2011, `r rrt(G$p2)` in 2012-2019 and `r rrt(G$p3)` in 2020-2022 (test of homogeneity of the ratios, `r hp("gbs")`; Supplementary Table S11), and the differences were Int\$ `r ic(G$p1$dif, 0)`, Int\$ `r ic(G$p2$dif, 0)` and Int\$ `r ic(G$p3$dif, 0)`. For household spending, the ratios were `r rrt(Fm$p1)`, `r rrt(Fm$p2)` and `r rrt(Fm$p3)` (`r hp("gbs_fam")`). For catastrophic health spending, the risk ratios were `r rrt(K$p1)`, `r rrt(K$p2)` and `r rrt(K$p3)` (`r hp("gcs")`), and the differences were `r ic(K$p1$dif, 2)`, `r ic(K$p2$dif, 2)` and `r ic(K$p3$dif, 2)` percentage points. In 2020-2022, the mean individual spending of SIS affiliates (Int\$ `r fd(G$p3$con[1], 0)`) was higher than in 2012-2019 (Int\$ `r fd(G$p2$con[1], 0)`), whereas the estimated spending without SIS changed less (Int\$ `r fd(G$p3$sin[1], 0)` and Int\$ `r fd(G$p2$sin[1], 0)`); the probability of any spending was not lower with SIS in that period (`r fd(100 * dp3$p_con)`% versus `r fd(100 * dp3$p_sin)`%; ratio `r enp(ic(c(dp3$razon_p, dp3$razon_p_li, dp3$razon_p_ls), 2))`).
+
+## Sensitivity analyses
+
+The estimates were sensitive to the covariates of the propensity score (Supplementary Table S8). Without household composition and dwelling characteristics, the pooled ratio of mean individual spending was `r S("sens_ps_sin_hogar")`, compared with `r rrt(A$gbs)` in the main analysis, and the risk ratio of catastrophic health spending was `r S("sens_ps_sin_hogar", "gcs")`, compared with `r rrt(A$gcs)`; that is, adding these characteristics moved the estimates toward no effect. Removing chronic disease also moved them toward no effect (`r enp(S("sens_sin_comorb"))` for individual spending and `r enp(S("sens_sin_comorb", "gcs"))` for catastrophic health spending). Excluding women aged 14-49 years moved the ratio for individual spending toward no effect (`r enp(S("sens_sin_mujer_14_49"))`) and changed the risk ratio of catastrophic health spending little (`r enp(S("sens_sin_mujer_14_49", "gcs"))`). In 2014-2022, the ratio for individual spending was `r fd(d14$rr[1], 3)` without and `r fd(d14d$rr[1], 3)` with permanent disability in the propensity score (Supplementary Table S9).
+
+The estimates changed little with truncation, winsorizing and the clustering of standard errors. Truncating the weights at the 99th percentile gave a ratio of `r S("sens_trunc99")` and winsorizing spending gave `r S("sens_winsor99")`; clustering the standard errors by cluster within year gave a confidence interval of `r fd(ef("sens_cluster_anio", "conjunto", "gbs")$rr[2], 2)` to `r fd(ef("sens_cluster_anio", "conjunto", "gbs")$rr[3], 2)`. When the household outcomes were restricted to households in which all persons of the study population had the same insurance status, which excluded the `r n0(falt$n_personas_hogares_mixtos)` persons of `r n0(falt$n_hogares_mixtos)` households with both SIS affiliates and uninsured members, the pooled ratio for household spending was `r S("sens_hogar_homogeneo", "gbs_fam")` and the risk ratio of catastrophic health spending was `r S("sens_hogar_homogeneo", "gcs")`; by period, the ratios for household spending were `r fd(HH$p1$rr[1], 2)`, `r fd(HH$p2$rr[1], 2)` and `r fd(HH$p3$rr[1], 2)`. Covariate balance was poorer in this subsample (largest standardized mean difference `r fd(phh$smd_max_pond, 2)`; effective sample size of the uninsured group `r n0(phh$ess_ninguno)`), so these estimates are less reliable.
+
+Two analyses addressed the measurement of spending in 2020-2022. Excluding persons interviewed with the reduced questionnaire gave a ratio for individual spending of `r S("sens_sin_reducido", "gbs", "p3")` in that period, compared with `r rrt(G$p3)` in the main analysis. Among persons interviewed with the full questionnaire, excluding the item "other health expenses" gave `r S("sens_sin_item12", "gbs_s12", "p3")` in 2020-2022, and `r S("sens_sin_item12", "gbs_s12", "p2")` in 2012-2019, compared with `r rrt(G$p2)` with all items.
+
+The E-value was `r vev("gbs")` for the pooled ratio of individual spending (`r vev("gbs", "valor_e_ic")` for the confidence limit closest to 1), `r vev("gbs_fam")` (`r vev("gbs_fam", "valor_e_ic")`) for household spending and `r vev("gcs")` (`r vev("gcs", "valor_e_ic")`) for catastrophic health spending (Supplementary Table S10).
+
+# Discussion
+
+## Main findings
+
+In this analysis of sixteen annual rounds of the Peruvian National Household Survey, persons aged 14 years or older affiliated with SIS spent `r pct0(A$gbs)` less out of pocket on health than we estimate they would have spent without insurance, about Int\$ `r fd(A$gbs$red[1], 0)` per person per year. Their households spent `r pct0(A$gbs_fam)` less, and the risk of catastrophic health spending was `r pct0(A$gcs)` lower, a difference of `r fd(A$gcs$red[1], 1)` percentage points. Spending was lower with SIS in the three periods; the reduction in spending was largest in 2012-2019 and smallest in 2020-2022, when the estimate for catastrophic health spending was compatible with no effect. These estimates have a causal interpretation only if the measured individual, household and dwelling characteristics capture the common causes of affiliation and spending, and they became smaller when household and dwelling characteristics were added to the comparison.
+
+Two features of the results qualify these reductions. First, they were partial: SIS affiliates still paid Int\$ `r fd(A$gbs$con[1], 0)` per person per year, `r fd(100 * dpc$p_con, 0)`% of them had some out-of-pocket spending in the year, and `r fd(A$gcs$con[1])`% lived in a household with catastrophic health spending. Second, the crude risk of catastrophic health spending was not lower among SIS affiliates than among uninsured persons; the difference appeared when affiliates were compared with uninsured persons of similar income, education, household composition, dwelling and place of residence, among whom catastrophic health spending was more frequent than among the uninsured as a whole.
+
+## Comparison with previous studies
+
+Cross-sectional studies of ENAHO reported associations in the same direction (Petrera Pavone & Jiménez Sánchez, 2018; Proaño Falconi & Bernabé, 2018), as did a working paper that followed households in the 2014-2018 ENAHO panel with household fixed effects (García & Rojas, 2021). Of the cross-sectional studies, the first conditioned on the use of public services and on having some spending and the second examined any insurance rather than SIS, so their estimates are not comparable in magnitude with ours.
+
+Our estimates differ in target population, contrast and period from those of the three previous quasi-experimental evaluations of SIS. Bernal et al. (2017) estimated a local effect for households without formal employment in Lima whose targeting index lay near the eligibility threshold in 2011, a year for which the authors point to budget cuts and shortages of medicines in public facilities. Neelsen and O'Donnell (2017) estimated the effect of the 2007 entitlement of poor adults, whether or not they enrolled, by comparing their change in spending with that of poor adults covered by social security. Alarcon Espinoza (2021) used departmental affiliation targets as an instrument in the 2005 survey, which identifies the effect among persons whose affiliation depended on those targets. Our estimand is the average effect of SIS affiliation among affiliates over 2007-2022. It averages over successive benefit packages, eligibility rules and supply conditions, and over affiliates far from any eligibility margin, so it can differ from a threshold-specific, entitlement-based or instrument-specific effect even if each design is valid. Unlike those designs, ours depends on the absence of unmeasured common causes of affiliation and spending.
+
+Two master's theses, examined within their universities but not peer reviewed by a journal, analyzed later years; we cite them with that caution. Mosqueira Lovón (2026) matched households of Lima and Callao on the propensity score with ENAHO 2012-2022 and reported lower household out-of-pocket spending with SIS in 2012-2019 and no effect in 2020-2022, which agrees in direction with the attenuation that we found nationwide. Mercado Rojas (2026) compared persons on either side of the former eligibility threshold and reported about 20% lower spending among eligible persons before the 2019 extension, and, after it, an increase of about 10% in the spending of the newly eligible in 2021-2023 and no significant effect in 2024-2025.
+
+## Differences among periods
+
+The largest relative reduction was estimated for 2012-2019, after SIS adopted the Essential Health Insurance Plan and the health sector reform expanded its financing (Ministerio de Salud, 2012; Velásquez et al., 2016). Our design cannot attribute the difference between periods to these policies, because the composition of both groups also changed as coverage expanded.
+
+The smaller reduction in 2020-2022 has several possible explanations that we cannot separate. First, once every uninsured resident could enroll in SIS, persons who remained uninsured may differ from affiliates in characteristics that we did not measure, such as health need or contact with health services. Second, the COVID-19 pandemic disrupted public services (Huicho et al., 2024), and the share of health care visits made in the private sector in Peru rose from 56.1% in 2019 to 67.2% in 2020 (Haakenstad et al., 2023); a shift of SIS affiliates toward private care paid out of pocket would reduce the effect of insurance on spending, but we did not measure where care was obtained. Third, the measurement of spending changed. A reduced telephone questionnaire was used for part of 2020, and from the last quarter of 2020 the item "other health expenses" was reported more than twice as often as before. In the sensitivity analyses, these changes in measurement explained little of the attenuation.
+
+## Limitations and strengths
+
+The main limitation is unmeasured confounding, and our results show that it can act in both directions. For spending, socioeconomic position acts toward overstating the reduction: SIS affiliates are poorer than uninsured persons, and adding household composition and dwelling characteristics to the propensity score reduced the estimated reduction in individual spending from `r pct0(SH)` to `r pct0(A$gbs)`. Characteristics of the household that ENAHO does not record in every year, such as assets, could act in the same direction. Health need acts toward understating the reduction: SIS affiliates reported a chronic disease more often than uninsured persons, and removing this variable from the propensity score moved the ratio from `r fd(A$gbs$rr[1], 2)` to `r fd(SC$rr[1], 2)`. Health need is measured only by this self-reported variable, which may itself depend on access to diagnosis; pregnancy and the severity of illness are not recorded, and people may enroll when they anticipate needing care. The E-values state how strong an unmeasured confounder would have to be to explain the estimates, and associations of `r vev("gbs")` cannot be excluded for socioeconomic characteristics; we therefore regard the size of the effect as uncertain, and its direction as less so. In addition, lower out-of-pocket spending is compatible with three situations that we cannot distinguish: the same use of services at a lower payment, less use of services, or a shift toward cheaper services. Only the first is financial protection. We did not analyze the use of services; previous evaluations found that SIS increased it (Bernal et al., 2017; Neelsen & O'Donnell, 2017), which makes care that was not obtained a less likely explanation of our results.
+
+Other limitations concern measurement. Affiliation was recorded on the day of the interview, whereas spending refers to the preceding four weeks, three months or twelve months, so part of the spending of some affiliates may have occurred before they enrolled; this would attenuate the estimates, particularly if people enroll after an episode of illness. Annual spending was obtained by multiplying amounts reported for short recall periods. This preserves mean spending but overstates the dispersion of annual spending among persons, and therefore the percentage of households above a catastrophic threshold in both groups. Reported spending also depends on the design of the questionnaire, with more disaggregated items and shorter recall periods yielding higher amounts (Heijink et al., 2011; Lu et al., 2009); the changes in the ENAHO health module over time affect both groups but may alter the comparison among periods. Our main definition of catastrophic health spending uses actual non-food spending and differs from the definition of the World Health Organization (Xu, 2005) and from the indicator currently used for global monitoring (World Health Organization & World Bank, 2025); the direction of the results was the same with the thresholds of 10% and 25% of total household spending. The household outcomes were assigned to each member, and `r n0(falt$n_hogares_mixtos)` households included both SIS affiliates and uninsured persons, so the household contrast is not a comparison of fully insured with fully uninsured households, and the insurance of one member may affect the spending of the others (interference within the household); in households with a single insurance status, the reductions in 2007-2011 and 2012-2019 were larger, although covariate balance was poorer in that analysis. Finally, the variance estimates did not use the sampling strata, and the propensity score model may be misspecified despite the balance achieved.
+
+The estimates apply to SIS affiliates aged 14 years or older. They do not include children, a priority group of SIS, and they do not describe the effect that affiliation would have among persons who remained uninsured or among those with other insurance. The strengths of the study are sixteen years of a national probability survey with the same definition of spending, an explicit estimand, a propensity score that includes the household and dwelling characteristics on which eligibility for SIS is based, variances that account for the estimation of the propensity score and the clustering of the sample, and sensitivity analyses directed at the main threats that we identified.
+
+## Conclusions
+
+Among persons aged 14 years or older affiliated with SIS in Peru between 2007 and 2022, and under the assumption of no unmeasured confounding, affiliation reduced individual out-of-pocket health spending by about `r pct0(A$gbs)`, household spending by about `r pct0(A$gbs_fam)` and the risk of catastrophic health spending by about `r pct0(A$gcs)`. Without household and dwelling characteristics in the comparison, the estimated reduction in individual spending was `r pct0(SH)`, so residual socioeconomic confounding may still overstate the effect on spending. The reduction was smaller in 2020-2022, when the effect on catastrophic health spending was uncertain, and in every period affiliates continued to incur out-of-pocket spending. Analyses of spending by item, and studies that measure where affiliates obtain care, are needed to identify why insurance does not remove these payments.
+
+# Data availability {.unnumbered}
+
+ENAHO microdata are publicly available from the National Institute of Statistics and Informatics of Peru (INEI) at https://proyectos.inei.gob.pe/microdatos/. The analysis code will be deposited in a public repository with a DOI upon acceptance and is available from the corresponding author on request.
+
+# Declaration of generative AI and AI-assisted technologies in the manuscript preparation process {.unnumbered}
+
+During the preparation of this work the authors used Claude (Anthropic) to assist with writing and checking the R code for the analysis, to draft and edit parts of the text, to check the consistency of the manuscript with the analysis outputs and the cited sources, and to format the reference list. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.
+
+# References {.unnumbered}
+
+Alarcon Espinoza, G. (2021). *The effects of Seguro Integral de Salud on healthcare utilization, healthcare out-of-pocket expenditures, and health in Peru* [Doctoral dissertation, University of Minnesota]. University Digital Conservancy. https://hdl.handle.net/11299/225039
+
+Arel-Bundock, V., Greifer, N., & Heiss, A. (2024). How to interpret statistical models using marginaleffects for R and Python. *Journal of Statistical Software, 111*(9), 1–32. https://doi.org/10.18637/jss.v111.i09
+
+Atun, R., de Andrade, L. O. M., Almeida, G., Cotlear, D., Dmytraczenko, T., Frenz, P., Garcia, P., Gómez-Dantés, O., Knaul, F. M., Muntaner, C., de Paula, J. B., Rígoli, F., Serrate, P. C.-F., & Wagstaff, A. (2015). Health-system reform and universal health coverage in Latin America. *The Lancet, 385*(9974), 1230–1247. https://doi.org/10.1016/S0140-6736(14)61646-9
+
+Austin, P. C. (2009). Balance diagnostics for comparing the distribution of baseline covariates between treatment groups in propensity-score matched samples. *Statistics in Medicine, 28*(25), 3083–3107. https://doi.org/10.1002/sim.3697
+
+Austin, P. C. (2011). An introduction to propensity score methods for reducing the effects of confounding in observational studies. *Multivariate Behavioral Research, 46*(3), 399–424. https://doi.org/10.1080/00273171.2011.568786
+
+Austin, P. C., & Stuart, E. A. (2015). Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. *Statistics in Medicine, 34*(28), 3661–3679. https://doi.org/10.1002/sim.6607
+
+Bernal, N., Carpio, M. A., & Klein, T. J. (2017). The effects of access to health insurance: Evidence from a regression discontinuity design in Peru. *Journal of Public Economics, 154*, 122–136. https://doi.org/10.1016/j.jpubeco.2017.08.008
+
+Bitrán, R., Muñoz, R., & Prieto, L. (2010). Health insurance and access to health services, health services use, and health status in Peru. In M.-L. Escobar, C. C. Griffin, & R. P. Shaw (Eds.), *The impact of health insurance in low- and middle-income countries* (pp. 106–121). Brookings Institution Press.
+
+Carrillo-Larco, R. M., Guzman-Vilca, W. C., Leon-Velarde, F., Bernabe-Ortiz, A., Jimenez, M. M., Penny, M. E., Gianella, C., Leguía, M., Tsukayama, P., Hartinger, S. M., Lescano, A. G., Cuba-Fuentes, M. S., Cutipé, Y., Diez-Canseco, F., Mendoza, W., Ugarte-Gil, C., Valdivia-Gago, A., Zavaleta-Cortijo, C., & Miranda, J. J. (2022). Peru – Progress in health and sciences in 200 years of independence. *The Lancet Regional Health – Americas, 7*, Article 100148. https://doi.org/10.1016/j.lana.2021.100148
+
+Cole, S. R., & Hernán, M. A. (2008). Constructing inverse probability weights for marginal structural models. *American Journal of Epidemiology, 168*(6), 656–664. https://doi.org/10.1093/aje/kwn164
+
+DuGoff, E. H., Schuler, M., & Stuart, E. A. (2014). Generalizing observational study results: Applying propensity score methods to complex surveys. *Health Services Research, 49*(1), 284–303. https://doi.org/10.1111/1475-6773.12090
+
+García, L., & Rojas, C. (2021). *Determinantes del gasto de bolsillo en salud en el Perú* [Determinants of out-of-pocket health spending in Peru] (Documento de Trabajo No. 500). Departamento de Economía, Pontificia Universidad Católica del Perú. https://doi.org/10.18800/2079-8474.0500
+
+Greifer, N. (2026a). *cobalt: Covariate balance tables and plots* (R package version 5.0.0) [Computer software]. https://doi.org/10.32614/CRAN.package.cobalt
+
+Greifer, N. (2026b). *WeightIt: Weighting for covariate balance in observational studies* (R package version 2.1.0) [Computer software]. https://doi.org/10.32614/CRAN.package.WeightIt
+
+Gutiérrez, C., Romaní Romaní, F., Wong, P., & Del Carmen Sara, J. (2018). Brecha entre cobertura poblacional y prestacional en salud: Un reto para la reforma de salud en el Perú [Gap between population and service coverage in health: A challenge for health reform in Peru]. *Anales de la Facultad de Medicina, 79*(1), 65–70. https://doi.org/10.15381/anales.v79i1.14595
+
+Haakenstad, A., Bintz, C., Knight, M., Bienhoff, K., Chacon-Torrico, H., Curioso, W. H., Dieleman, J. L., Gage, A., Gakidou, E., Hay, S. I., Henry, N. J., Hernández-Vásquez, A., Méndez Méndez, J. S., Villarreal, H. J., & Lozano, R. (2023). Catastrophic health expenditure during the COVID-19 pandemic in five countries: A time-series analysis. *The Lancet Global Health, 11*(10), e1629–e1639. https://doi.org/10.1016/S2214-109X(23)00330-3
+
+Harrell, F. E., Jr. (2015). *Regression modeling strategies: With applications to linear models, logistic and ordinal regression, and survival analysis* (2nd ed.). Springer. https://doi.org/10.1007/978-3-319-19425-7
+
+Heijink, R., Xu, K., Saksena, P., & Evans, D. (2011). *Validity and comparability of out-of-pocket health expenditure from household surveys: A review of the literature and current survey instruments* (Discussion Paper No. 1-2011). World Health Organization.
+
+Hernández-Vásquez, A., Rojas-Roque, C., Barrenechea-Pulache, A., & Bendezu-Quispe, G. (2022). Measuring the protective effect of health insurance coverage on out-of-pocket expenditures during the COVID-19 pandemic in the Peruvian population. *International Journal of Health Policy and Management, 11*(10), 2299–2307. https://doi.org/10.34172/ijhpm.2021.154
+
+Hernández-Vásquez, A., Rojas-Roque, C., Vargas-Fernández, R., & Rosselli, D. (2020). Measuring out-of-pocket payment, catastrophic health expenditure and the related socioeconomic inequality in Peru: A comparison between 2008 and 2017. *Journal of Preventive Medicine and Public Health, 53*(4), 266–274. https://doi.org/10.3961/jpmph.20.035
+
+Huicho, L., Huayanay-Espinoza, C. A., Valladares, R., Oviedo-Rios, A. G., Ruiz-Lopez, S. S., Akseer, N., Maïga, A., Matijasevich, A., & Amouzou, A. (2024). Impact of COVID-19 on the utilisation of maternal and child health services in Peru at national and subnational levels: An interrupted time series analysis. *Journal of Global Health, 14*, Article 05039. https://doi.org/10.7189/jogh.14.05039
+
+Instituto Nacional de Estadística e Informática. (n.d.-a). *Encuesta Nacional de Hogares sobre Condiciones de Vida y Pobreza (ENAHO), 2007–2022: Modules 01, 02, 03, 04, 05 and 34* [National Household Survey on Living Conditions and Poverty; Data set]. Retrieved November 30, 2026, from https://proyectos.inei.gob.pe/microdatos/
+
+Instituto Nacional de Estadística e Informática. (n.d.-b). *Ficha técnica: Encuesta Nacional de Hogares 2022* [Technical sheet: National Household Survey 2022]. https://proyectos.inei.gob.pe/microdatos/
+
+Instituto Nacional de Estadística e Informática. (n.d.-c). *Ficha técnica: Encuesta Nacional de Hogares sobre Condiciones de Vida y Pobreza – 2020* [Technical sheet: National Household Survey on Living Conditions and Poverty – 2020]. https://proyectos.inei.gob.pe/microdatos/
+
+Li, F., Morgan, K. L., & Zaslavsky, A. M. (2018). Balancing covariates via propensity score weighting. *Journal of the American Statistical Association, 113*(521), 390–400. https://doi.org/10.1080/01621459.2016.1260466
+
+Lu, C., Chin, B., Li, G., & Murray, C. J. L. (2009). Limitations of methods for measuring out-of-pocket and catastrophic private health expenditures. *Bulletin of the World Health Organization, 87*(3), 238–244. https://doi.org/10.2471/BLT.08.054379
+
+Lunceford, J. K., & Davidian, M. (2004). Stratification and weighting via the propensity score in estimation of causal treatment effects: A comparative study. *Statistics in Medicine, 23*(19), 2937–2960. https://doi.org/10.1002/sim.1903
+
+Mendoza-Arana, P. J., Rivera-Del Río, G., Gutiérrez-Villafuerte, C., & Sanabria-Montáñez, C. (2018). El proceso de reforma del sector salud en Perú [The health sector reform process in Peru]. *Revista Panamericana de Salud Pública, 42*, Article e74. https://doi.org/10.26633/RPSP.2018.74
+
+Mercado Rojas, L. E. (2026). *After the gates open: An assessment of public medical insurance eligibility expansion in Peru through an event-study on a regression discontinuity design* [Master's thesis, Lund University]. Lund University Publications Student Papers. https://lup.lub.lu.se/student-papers/record/9235614
+
+Mezones-Holguín, E., Amaya, E., Bellido-Boza, L., Mougenot, B., Murillo, J. P., Villegas-Ortega, J., & Del Carmen Sara, J. C. (2019). Cobertura de aseguramiento en salud: El caso peruano desde la Ley de Aseguramiento Universal [Health insurance coverage: The Peruvian case since the universal insurance act]. *Revista Peruana de Medicina Experimental y Salud Pública, 36*(2), 196–206. https://doi.org/10.17843/rpmesp.2019.362.3998
+
+Ministerio de Salud. (2012). *Decreto Supremo N.° 007-2012-SA: Autorizan al Seguro Integral de Salud la sustitución del Listado Priorizado de Intervenciones Sanitarias (LPIS) por el Plan Esencial de Aseguramiento en Salud (PEAS)* [Supreme Decree 007-2012-SA authorizing the Comprehensive Health Insurance to replace the prioritized list of health interventions with the Essential Health Insurance Plan]. https://www.gob.pe/institucion/minsa/normas-legales/241664-007-2012-sa
+
+Mosqueira Lovón, N. R. (2026). *Efectos desiguales del Seguro Integral de Salud en el gasto de bolsillo en salud en Lima Metropolitana y el Callao 2012-2019 y 2020-2022* [Unequal effects of the Comprehensive Health Insurance on out-of-pocket health spending in Metropolitan Lima and Callao, 2012-2019 and 2020-2022] [Master's thesis, Pontificia Universidad Católica del Perú]. Repositorio de Tesis PUCP. http://hdl.handle.net/20.500.12404/34032
+
+Myers, J. A., Rassen, J. A., Gagne, J. J., Huybrechts, K. F., Schneeweiss, S., Rothman, K. J., Joffe, M. M., & Glynn, R. J. (2011). Effects of adjusting for instrumental variables on bias and precision of effect estimates. *American Journal of Epidemiology, 174*(11), 1213–1222. https://doi.org/10.1093/aje/kwr364
+
+Neelsen, S., & O'Donnell, O. (2017). Progressive universalism? The impact of targeted coverage on health care access and expenditures in Peru. *Health Economics, 26*(12), e179–e203. https://doi.org/10.1002/hec.3492
+
+O'Donnell, O., van Doorslaer, E., Wagstaff, A., & Lindelow, M. (2008). Catastrophic payments for health care. In *Analyzing health equity using household survey data: A guide to techniques and their implementation* (pp. 203–212). World Bank. http://hdl.handle.net/10986/6896
+
+Pan American Health Organization. (2021). *Out-of-pocket expenditure: The need for a gender analysis*. https://doi.org/10.37774/9789275123546
+
+Petrera Pavone, M., & Jiménez Sánchez, E. (2018). Determinantes del gasto de bolsillo en salud de la población pobre atendida en servicios de salud públicos en Perú, 2010–2014 [Determinants of out-of-pocket spending on health among the poor population served by public health services in Peru, 2010–2014]. *Revista Panamericana de Salud Pública, 42*, Article e20. https://doi.org/10.26633/RPSP.2018.20
+
+Presidencia de la República del Perú. (2019, November 28). *Decreto de Urgencia N.° 017-2019: Decreto de urgencia que establece medidas para la cobertura universal de salud* [Emergency decree establishing measures for universal health coverage]. Diario Oficial El Peruano. https://busquedas.elperuano.pe/dispositivo/NL/1831446-1
+
+Proaño Falconi, D., & Bernabé, E. (2018). Determinants of catastrophic healthcare expenditure in Peru. *International Journal of Health Economics and Management, 18*(4), 425–436. https://doi.org/10.1007/s10754-018-9245-0
+
+R Core Team. (2026). *R: A language and environment for statistical computing* (Version 4.6.0) [Computer software]. R Foundation for Statistical Computing. https://www.R-project.org/
+
+Reifeis, S. A., & Hudgens, M. G. (2022). On variance of the treatment effect in the treated when estimated by inverse probability weighting. *American Journal of Epidemiology, 191*(6), 1092–1097. https://doi.org/10.1093/aje/kwac014
+
+Ridgeway, G., Kovalchik, S. A., Griffin, B. A., & Kabeto, M. U. (2015). Propensity score analysis with survey weighted data. *Journal of Causal Inference, 3*(2), 237–249. https://doi.org/10.1515/jci-2014-0039
+
+Stefanski, L. A., & Boos, D. D. (2002). The calculus of M-estimation. *The American Statistician, 56*(1), 29–38. https://doi.org/10.1198/000313002753631330
+
+VanderWeele, T. J., & Ding, P. (2017). Sensitivity analysis in observational research: Introducing the E-value. *Annals of Internal Medicine, 167*(4), 268–274. https://doi.org/10.7326/M16-2607
+
+Velásquez, A., Suarez, D., & Nepo-Linares, E. (2016). Reforma del sector salud en el Perú: Derecho, gobernanza, cobertura universal y respuesta contra riesgos sanitarios [Health sector reform in Peru: Law, governance, universal coverage, and responses to health risks]. *Revista Peruana de Medicina Experimental y Salud Pública, 33*(3), 546–555. https://doi.org/10.17843/rpmesp.2016.333.2338
+
+Wagstaff, A., Flores, G., Hsu, J., Smitz, M.-F., Chepynoga, K., Buisman, L. R., van Wilgenburg, K., & Eozenou, P. (2018). Progress on catastrophic health spending in 133 countries: A retrospective observational study. *The Lancet Global Health, 6*(2), e169–e179. https://doi.org/10.1016/S2214-109X(17)30429-1
+
+Wilson, L., Velásquez, A., & Ponce, C. (2009). La ley marco de aseguramiento universal en salud en el Perú: Análisis de beneficios y sistematización del proceso desde su concepción hasta su promulgación [The framework law on universal health insurance in Peru: Analysis of benefits and systematization of the process from its conception to its enactment]. *Revista Peruana de Medicina Experimental y Salud Pública, 26*(2), 207–217.
+
+World Bank. (n.d.-a). *World Development Indicators: Consumer price index (2010 = 100) and PPP conversion factor, private consumption (LCU per international \$), Peru, 2007–2025* [Data set]. Retrieved November 8, 2026, from https://data.worldbank.org/
+
+World Bank. (n.d.-b). *World Development Indicators: Out-of-pocket expenditure (% of current health expenditure), Peru* [Data set]. Retrieved December 14, 2026, from https://data.worldbank.org/
+
+World Health Organization & World Bank. (2025). *Tracking universal health coverage: 2025 global monitoring report*. https://doi.org/10.1596/44360
+
+Xu, K. (2005). *Distribution of health payments and catastrophic expenditures: Methodology* (Discussion Paper No. 2, EIP/HSF/DP.05.2). World Health Organization. https://iris.who.int/handle/10665/69030
+
+{{< pagebreak >}}
+
+# Tables {.unnumbered}
+
+**Table 1.** Characteristics of the study population by insurance status, before and after propensity score weighting. ENAHO, Peru, 2007-2022.
+
+```{r}
+tabla_desc("conjunto", vars = c(unique(des$v[des$bloque %in% c("persona", "hogar", "vivienda")]), "area"))
+```
+
+Unweighted counts and survey-weighted percentages, or survey-weighted means (standard deviation, SD). Uninsured, weighted: percentage or mean (SD) among the uninsured after propensity score weighting. SMD: standardized mean difference between SIS affiliates and the uninsured before and after propensity score weighting. Int\$: international dollars at 2025 prices. Poverty status was not included in the propensity score. Geographic domain, department, survey year and questionnaire are shown in Supplementary Table S5.
+
+{{< pagebreak >}}
+
+# Figure legends {.unnumbered}
+
+**Figure 1.** Selection of the study population by period. ENAHO, Peru, 2007-2022.
+
+**Figure 2.** Effect of SIS affiliation on out-of-pocket and catastrophic health spending among SIS affiliates aged 14 years or older (average treatment effect on the treated), pooled and by period. With SIS: mean annual spending in 2025 international dollars, or percentage with catastrophic health spending, among SIS affiliates. Without SIS: mean or percentage that SIS affiliates would have had without health insurance, estimated from uninsured persons weighted by the propensity score. Difference: with SIS minus without SIS (international dollars, or percentage points for catastrophic health spending). Ratio: ratio of means (spending) or risk ratio (catastrophic health spending). Catastrophic health spending: household out-of-pocket health spending of 40% or more of household non-food spending. Survey weights were combined with the propensity score weights; 95% confidence intervals from M-estimation. Diamonds: pooled period; squares: periods.

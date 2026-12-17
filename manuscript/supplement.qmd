@@ -1,0 +1,295 @@
+---
+title: "Supplementary material"
+subtitle: "Effect of Peru's Comprehensive Health Insurance (SIS) on out-of-pocket and catastrophic health spending: A propensity score analysis of the National Household Survey, 2007–2022"
+format:
+  docx:
+    number-sections: true
+    reference-doc: template.docx
+    highlight-style: monochrome
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+source("_helpers.R")
+rv <- paste(R.version$major, R.version$minor, sep = ".")
+pq <- function(p) utils::packageDescription(p)$Version
+fx <- fx |> filter(a_no <= 2025)
+nper <- function(col, per) n0(flu[[col]][flu$periodo == per])
+```
+
+# Data source and sampling design
+
+The National Household Survey on Living Conditions and Poverty (Encuesta Nacional de Hogares, ENAHO) is conducted by the National Institute of Statistics and Informatics of Peru (INEI) continuously from January to December of each year (Instituto Nacional de Estadística e Informática, n.d.-a, n.d.-b). The target population comprises private dwellings and their usual residents in urban and rural areas of the 24 departments and the Constitutional Province of Callao; members of the armed forces living in barracks, camps or ships and persons living in collective dwellings (hotels, hospitals, care homes, religious houses and prisons) are excluded. The health questions are asked of all usual residents and the employment questions of usual residents aged 14 years or older.
+
+The sample is a stratified, multistage area probability sample, selected independently in each department from a frame built on the population and housing censuses and updated cartography. From 2007 to 2021, the urban primary sampling unit was the town of 2,000 or more inhabitants, the secondary unit the cluster (*conglomerado*, about 120 dwellings) and the final unit the dwelling; in rural areas the primary unit was a village of 500 to 1,999 inhabitants or a rural enumeration area of about 100 dwellings. From 2022, the urban primary unit is the cluster (about 140 dwellings). The annual sample ranged from 22,640 dwellings in 3,406 clusters in 2007 to 39,820 dwellings in 5,752 clusters in 2018. Results are representative at the national, urban, rural and departmental levels (Instituto Nacional de Estadística e Informática, n.d.-b).
+
+The 2007 sample had no panel component. Since 2008, the same clusters are visited every year in the same survey month; about one third of the sampled dwellings form a panel that is re-interviewed annually, and new dwellings are selected in the rest of the sample. The cluster code changed from four to six digits in 2015, and INEI provides a rule to pad earlier codes so that clusters can be linked across years; we applied it. The analytic sample included persons from `r n0(falt$n_conglomerados)` clusters.
+
+Survey weights are the inverse of the selection probability, adjusted for non-response within clusters and calibrated to population projections by age, sex, survey month and inference domain. We used the person-level population weight of the household-member file. Annual weights were not rescaled when pooling the surveys, so pooled estimates refer to the average person-year population of 2007-2022.
+
+Data collection changed during the COVID-19 pandemic. In 2020, face-to-face interviews with the full questionnaire were conducted until March 15. From March 16 to September 30, INEI administered a reduced questionnaire by telephone, and from October to December interviews were again conducted with the full questionnaire. In 2021 and 2022, interviews started face to face and were completed by telephone for persons aged 14 years or older (Instituto Nacional de Estadística e Informática, n.d.-b, n.d.-c). The files also identify a reduced questionnaire, with itemized amounts, for interviews of February 2021. Section 3.2 describes how health spending was recorded in the reduced questionnaire.
+
+Microdata were downloaded in Stata format from the INEI microdata portal (<https://proyectos.inei.gob.pe/microdatos/>). For each year we used the files of the modules on dwelling and household characteristics (module 01), household members (02), education (03), health (04), employment and income (05), and the household summary of income and expenditure (*sumaria*, module 34). Person-level files were linked by year, month, cluster, dwelling, household and person number, and household-level variables by the household identifiers.
+
+# Study population
+
+Figure 1 of the article shows the selection of the study population, and Table S1 gives the numbers by period. Of the `r n0(tot$n_total)` person-records of 2007-2022, `r n0(tot$ex_diseno)` lacked the survey design variables and `r n0(tot$ex_menor14)` belonged to persons younger than 14 years. Among the `r n0(tot$n_14mas)` persons aged 14 years or older, we excluded `r n0(tot$ex_sin_modulo_salud)` without a record in the health module, `r n0(tot$ex_otro_seguro)` with insurance other than SIS or with unknown insurance status, and `r n0(tot$ex_sis_otro)` affiliated with SIS and another insurance. Of the remaining `r n0(tot$n_elegibles)` persons, `r n0(tot$ex_faltantes)` (`r fd(100 * tot$ex_faltantes / tot$n_elegibles, 2)`%) had missing values in at least one covariate: `r n0(tot$ex_f_vivienda)` in the dwelling characteristics, `r n0(tot$ex_f_educ)` in educational level, `r n0(tot$ex_f_empleo)` in employment status and `r n0(tot$ex_f_lengua)` in mother tongue (a person can lack more than one). The analytic sample comprised `r n0(tot$n_final)` persons: `r n0(tot$n_sis)` affiliated only with SIS and `r n0(tot$n_ninguno)` without health insurance.
+
+**Table S1.** Selection of the study population, by period. Number of persons.
+
+```{r}
+flu |> transmute(Period = periodo, `Person-records` = n0(n_total), `Without design variables` = n0(ex_diseno), `Younger than 14 years` = n0(ex_menor14),
+                 `Aged 14 years or older` = n0(n_14mas), `No health module record` = n0(ex_sin_modulo_salud),
+                 `Other or unknown insurance` = n0(ex_otro_seguro), `SIS and another insurance` = n0(ex_sis_otro),
+                 `SIS only or uninsured` = n0(n_elegibles), `Missing covariates` = n0(ex_faltantes), `Analytic sample` = n0(n_final),
+                 `SIS only` = n0(n_sis), Uninsured = n0(n_ninguno)) |>
+  ft(7)
+```
+
+# Variables
+
+## Exposure
+
+Affiliation was taken from the health module question on current affiliation with each type of health insurance. In 2007-2011, respondents marked one or more schemes from a list that ended with the option "not affiliated". From 2012, each scheme is asked as a separate yes or no item and the option "not affiliated" no longer exists. The exposed group comprised persons who reported SIS and no other scheme. The comparison group comprised persons who marked "not affiliated" (2007-2011) or answered "no" to every scheme (from 2012). Persons with EsSalud, private insurance, health provider entities, armed forces or police insurance, university or school insurance or other schemes, alone or together with SIS, were excluded.
+
+## Out-of-pocket health spending
+
+The health module records, for each of sixteen types of health goods or services, whether the person obtained it in the reference period, who paid for it and, when a household member paid, the amount. Items 1 to 5 (consultation, medicines, laboratory tests, X-rays and other examinations) refer to the last four weeks; items 6 to 12 (dental care, eye care, glasses, vaccines, child health checks, contraceptives and other expenses such as orthopedic devices or thermometers) to the last three months; and the remaining items (hospitalization, surgery, pregnancy check-ups and childbirth care) to the last twelve months. In 2007-2011, hospitalization and surgery were recorded as a single item, so that period has fifteen items covering the same services. Following the convention of INEI, annual individual out-of-pocket spending was
+
+$$\text{OOP}_{i} = 12 \sum_{k=1}^{5} a_{ik} + 4 \sum_{k=6}^{12} a_{ik} + \sum_{k=13}^{16} a_{ik},$$
+
+where $a_{ik}$ is the amount paid by a household member for item $k$. We verified the recall period and the multiplier of every item and year against the annualized amounts that INEI distributes in the same files. An amount is recorded only when a household member paid for the item; persons without a recorded amount, because they did not obtain the item or because it was not paid by the household, were assigned zero for that item. Household out-of-pocket spending is the sum of the individual spending of all members of the household with a health module record, whatever their age or insurance.
+
+*Reduced questionnaire (2020 and February 2021).* In the reduced telephone questionnaire, the sixteen amounts were replaced by three questions on the total amount paid for the items of each recall period (four weeks, three months and twelve months). For persons interviewed with this questionnaire, annual spending was computed from the three totals with the same multipliers. In the analytic sample, `r n0(falt$n_reducido_agregado)` persons had aggregate amounts and `r n0(falt$n_reducido_items)` persons, interviewed in September 2020 or February 2021, had a reduced questionnaire with itemized amounts. Because fewer and less disaggregated questions tend to elicit lower reported spending (Heijink et al., 2011; Lu et al., 2009), the type of questionnaire (full; reduced with aggregate amounts; reduced with itemized amounts) entered the propensity score in the analyses that include 2020-2022, and a sensitivity analysis excluded all persons with a reduced questionnaire.
+
+Amounts in nominal soles were converted to international dollars at 2025 prices (Int\$) as
+
+$$\text{OOP}^{\text{Int}}_{it} = \text{OOP}_{it} \times \frac{\text{CPI}_{2025}}{\text{CPI}_{t}} \div \text{PPP}_{2025},$$
+
+where CPI is the national consumer price index of Peru (World Development Indicators, series FP.CPI.TOTL) and PPP is the purchasing power parity conversion factor for private consumption (series PA.NUS.PRVT.PP) (World Bank, n.d.). The same factor was applied to household income. Table S2 shows the factors.
+
+**Table S2.** Consumer price index (2010 = 100), purchasing power parity (PPP) conversion factor for private consumption (soles per international dollar) and factor applied to nominal soles to obtain international dollars at 2025 prices.
+
+```{r}
+fx |> transmute(Year = as.character(a_no), CPI = fd(ipc, 2), `PPP conversion factor` = fd(ppa_consumo, 3),
+                `Factor applied` = ifelse(a_no <= 2022, fd(factor_int_2025, 4), "")) |> ft()
+```
+
+Factors are applied to the survey years 2007-2022; 2023 to 2025 are shown because the reference year is 2025.
+
+## Catastrophic health spending
+
+Catastrophic health spending was defined at the household level and assigned to each member. The main definition is household out-of-pocket health spending equal to or greater than 40% of household non-food spending, a common approximation of the capacity to pay of the household (O'Donnell et al., 2008). Non-food spending was computed from the household summary file as annual monetary household spending minus monetary spending on food, the latter being the sum of the components that INEI uses to build purchased food consumed inside and outside the home. In every survey year, monetary spending equaled the sum of this food component and the non-food expenditure groups of the summary file. Households with zero or negative non-food spending (`r n0(falt$gcs_na)` persons in the analytic sample) have an undefined ratio and were excluded from this outcome only.
+
+Two secondary definitions use the thresholds of the original Sustainable Development Goal indicator 3.8.2 (World Health Organization & World Bank, 2025): household out-of-pocket health spending of at least 10%, and of at least 25%, of total household spending, which includes non-monetary components such as self-produced goods, payments in kind and donations.
+
+In all definitions the numerator is the household out-of-pocket spending described in section 3.2 and the denominator is the annual amount of the summary file, both in nominal soles of the same year.
+
+## Covariates
+
+Table S3 lists the covariates of the propensity score. Poverty status, which INEI derives from household spending and therefore partly from health spending, was not included in the propensity score; it was used to describe the population and as a balance diagnostic.
+
+**Table S3.** Covariates: source module, ENAHO variable and coding.
+
+```{r}
+tibble::tribble(
+  ~Covariate, ~Module, ~`ENAHO variable`, ~Coding,
+  "Age", "02", "p208a", "Years; restricted cubic spline with five knots",
+  "Sex", "02", "p207", "Male, female",
+  "Marital status", "02", "p209", "Single, cohabiting, married, separated, divorced, widowed",
+  "Educational level", "03", "p301a", "Eleven categories, from no schooling to postgraduate",
+  "Mother tongue", "03", "p300a", "Spanish; Quechua or Aymara; other indigenous language; foreign language; does not hear or speak, or sign language",
+  "Employment status", "05", "ocu500", "Employed; unemployed; not in the labor force",
+  "Chronic disease", "04", "p401", "Self-reported chronic disease or condition: yes, no",
+  "Household income", "34", "inghog1d", "Annual gross household income, Int$; restricted cubic spline with five knots",
+  "Household members", "02", "p204", "1 to 7, 8 or more",
+  "Members younger than 5 years", "02", "p204, p208a", "0, 1, 2 or more",
+  "Members aged 5-13 years", "02", "p204, p208a", "0, 1, 2, 3 or more",
+  "Wall material", "01", "p102", "Brick, cement block or stone; adobe or rammed earth; wood; other",
+  "Floor material", "01", "p103", "Finished floor or other; cement; wood; earth",
+  "Water supply", "01", "p110", "Public network inside the dwelling; public network outside the dwelling or standpipe; other source",
+  "Sanitation", "01", "p111 (2007-2011), p111a (2012-2022)", "Public sewer; septic tank, pit or latrine; none or other",
+  "Electricity", "01", "p1121", "Yes, no",
+  "Overcrowding", "01", "nbi2", "INEI indicator of unmet basic needs (more than 3.4 persons per room): yes, no",
+  "Area of residence", "Sample", "estrato", "Urban (localities of 2,000 or more inhabitants), rural",
+  "Geographic domain", "Sample", "dominio", "Eight domains: northern, central and southern coast; northern, central and southern highlands; rainforest; Metropolitan Lima",
+  "Department", "Sample", "ubigeo", "24 departments and Callao (INEI table of geographic codes)",
+  "Survey year", "Sample", "", "Categorical",
+  "Questionnaire", "04", "tipocuestionario, p416", "Full; reduced with aggregate amounts; reduced with itemized amounts (analyses that include 2020-2022)"
+) |> ft()
+```
+
+Walls and floor are recorded once per dwelling; for the few households that share a dwelling with a main household, we used the values of the dwelling. The geographic domain is a classification of the territory used by INEI for inference, not a sampling stratum.
+
+# Propensity score and weights
+
+The propensity score, the probability of being affiliated only with SIS rather than uninsured, was estimated separately for the pooled sample and for each period with a logistic regression weighted by the survey weight. The model included all covariates of Table S3 as main effects, with restricted cubic splines with five knots for age and household income (`r bb("n_cov_ps")` balance terms in the pooled model, counting each category of the categorical covariates). Uninsured persons received the weight *e*/(1 − *e*), where *e* is the propensity score, and SIS affiliates the weight 1; both were multiplied by the survey weight. With these weights, the uninsured are standardized to the covariate distribution of SIS affiliates, which targets the average treatment effect on the treated (Austin & Stuart, 2015; Li et al., 2018). Weighting the propensity score model by the survey weight and multiplying the two weights follows Ridgeway et al. (2015).
+
+Balance was assessed with standardized mean differences, computed with the standard deviation of SIS affiliates as denominator, and with the Kolmogorov-Smirnov statistic for age and income. Figure S1 shows, for each covariate, the largest absolute standardized difference among its categories before and after weighting, and Figure S2 the distribution of the propensity score. Table S4 summarizes balance, the weights and the effective sample size, computed as $(\sum w)^2 / \sum w^2$. Table S5 gives the characteristics that are not shown in Table 1 of the article. No observation was excluded for lack of overlap, and weights were not truncated in the main analysis.
+
+![**Figure S1.** Covariate balance before and after propensity score weighting, pooled and by period. For each covariate, largest absolute standardized mean difference among its categories (open circles: survey weights only; filled circles: survey and propensity score weights). Dashed line: 0.1. Poverty status was not included in the propensity score.](../outputs/figures/love_plot.png){width="6.3in"}
+
+![**Figure S2.** Distribution of the propensity score among SIS affiliates (upward bars) and uninsured persons (downward bars), with survey weights only and after propensity score weighting, pooled and by period.](../outputs/figures/soporte_comun.png){width="5.5in"}
+
+**Table S4.** Covariate balance, weights and effective sample size, by analysis.
+
+```{r}
+bal |> transmute(Period = PER[periodo], `SIS only, n` = n0(n_sis), `Uninsured, n` = n0(n_ninguno), `SIS affiliates, weighted %` = fd(pct_sis_pond),
+                 `Largest SMD before` = fd(max_smd_sin_ponderar, 2), `Largest SMD after` = fd(max_smd_ponderado, 3),
+                 `Terms with SMD > 0.05 after` = n_vars_smd_mayor_005,
+                 `KS age, before / after` = sprintf("%s / %s", fd(ks_edad_cruda, 2), fd(ks_edad_pond, 2)),
+                 `KS income, before / after` = sprintf("%s / %s", fd(ks_ingreso_cruda, 2), fd(ks_ingreso_pond, 2)),
+                 `Poverty, largest SMD before / after` = sprintf("%s / %s", fd(max_smd_pobreza_cruda, 2), fd(max_smd_pobreza_pond, 2)),
+                 `Propensity weight, uninsured: mean / 99th percentile / maximum` = sprintf("%s / %s / %s", fd(peso_ps_media, 2), fd(peso_ps_p99), fd(peso_max_control)),
+                 `Effective sample size, uninsured: survey weights / with propensity weights` = sprintf("%s / %s", n0(ess_ninguno_sin_ps), n0(ess_ninguno))) |>
+  ft(7)
+```
+
+SMD: absolute standardized mean difference. KS: Kolmogorov-Smirnov statistic. Counts are unweighted.
+
+**Table S5.** Geographic domain, department, survey year and questionnaire by insurance status, 2007-2022.
+
+```{r}
+tabla_desc("conjunto", vars = c("estrato", "region", "year", "cuest"))
+```
+
+Unweighted counts and survey-weighted percentages. Uninsured, weighted: percentage among the uninsured after propensity score weighting. SMD: standardized mean difference before and after weighting.
+
+# Estimand and outcome models
+
+The target population is persons aged 14 years or older affiliated only with SIS. The estimand is the average treatment effect on the treated: the contrast between the mean outcome of SIS affiliates and the mean outcome they would have had without health insurance. For the household outcomes, the contrast is defined for the person: the household spending, or the catastrophic spending status, of the household in which an affiliate lives, compared with what it would have been had that person been uninsured, with the insurance of the other members as observed.
+
+For each outcome we fitted a weighted generalized linear model with SIS affiliation as the only regressor, using the product of the propensity score weight and the survey weight: a linear model for spending and a logistic model for the binary outcomes. Because the model has no covariates, the estimated means are the weighted mean of SIS affiliates (with SIS) and the weighted mean of the uninsured standardized to the affiliates (without SIS). We report these two means, their difference and their ratio; ratios were estimated on the log scale. No distributional assumption on spending is needed for the weighted means, and no transformation or trimming of extreme values was applied in the main analysis.
+
+Variances were obtained by M-estimation, stacking the estimating equations of the propensity score model and the outcome model, so that standard errors account for the estimation of the propensity score (Lunceford & Davidian, 2004; Reifeis & Hudgens, 2022; Stefanski & Boos, 2002), as implemented in WeightIt (Greifer, 2026). Standard errors were clustered by the six-digit cluster code pooled across years, which treats as correlated the persons of the same cluster in the same or different years, including panel respondents. Sampling strata were not used in the variance. Confidence intervals of differences and ratios were obtained with the delta method. For the analysis with truncated weights, the joint M-estimation is not defined and we used a cluster-robust sandwich variance that treats the weights as fixed.
+
+# Additional results
+
+Table S6 gives the estimates for all outcomes, pooled and by period: the main outcomes shown in Figure 2 of the article, the two definitions of the Sustainable Development Goal indicator, the probability of any out-of-pocket spending and the spending on the items with four-week recall. Table S7 shows the crude outcomes by insurance status and period.
+
+**Table S6.** Effect of SIS affiliation among SIS affiliates, pooled and by period. Mean annual spending in 2025 international dollars, or percentage, with SIS and estimated without SIS; difference (with SIS minus without SIS; percentage points for binary outcomes) and ratio (ratio of means or risk ratio), with 95% confidence intervals.
+
+```{r}
+tabla_efectos()
+```
+
+P value of the ratio.
+
+**Table S7.** Crude outcomes by insurance status and period. Survey-weighted means (standard deviation) in 2025 international dollars or survey-weighted percentages.
+
+```{r}
+dc <- des |> filter(bloque == "desenlace")
+dc |> mutate(Outcome = sub(", Int\\$ per year", ", Int$, mean (SD)", etiqueta), Outcome = ifelse(tipo == "bin", paste0(Outcome, ", %"), Outcome),
+             u = ifelse(tipo == "cont", sprintf("%s (%s)", fd(est_ninguno), fd(sd_ninguno)), fd(100 * est_ninguno, 2)),
+             s = ifelse(tipo == "cont", sprintf("%s (%s)", fd(est_sis), fd(sd_sis)), fd(100 * est_sis, 2))) |>
+  select(periodo, Outcome, u, s) |> pivot_wider(names_from = periodo, values_from = c(u, s)) |>
+  transmute(Outcome, `2007-2022, uninsured` = u_conjunto, `2007-2022, SIS` = s_conjunto, `2007-2011, uninsured` = u_p1, `2007-2011, SIS` = s_p1,
+            `2012-2019, uninsured` = u_p2, `2012-2019, SIS` = s_p2, `2020-2022, uninsured` = u_p3, `2020-2022, SIS` = s_p3) |> ft(7)
+```
+
+```{r}
+g <- dist |> mutate(g = ifelse(grepl("SIS", grupo), "SIS only", "Uninsured"))
+gq <- function(y, gr, col) g[[col]][g$desenlace == y & g$g == gr]
+```
+
+Spending was concentrated in a minority of persons: `r fd(gq("gbs", "Uninsured", "pct_cero"))`% of the uninsured and `r fd(gq("gbs", "SIS only", "pct_cero"))`% of SIS affiliates had no individual out-of-pocket spending, the 90th percentile was Int\$ `r n0(gq("gbs", "Uninsured", "p90"))` and Int\$ `r n0(gq("gbs", "SIS only", "p90"))`, and the 99th percentile Int\$ `r n0(gq("gbs", "Uninsured", "p99"))` and Int\$ `r n0(gq("gbs", "SIS only", "p99"))`, respectively.
+
+## Sensitivity analyses
+
+Table S8 compares the main analysis with the sensitivity analyses: (i) the propensity score without household composition and dwelling characteristics; (ii) the propensity score without chronic disease, because a self-reported diagnosis may partly be a consequence of access to care; (iii) excluding women aged 14-49 years, because pregnancy is not recorded in ENAHO; (iv) excluding persons interviewed with a reduced questionnaire; (v) spending without the item "other health expenses", restricted to persons with the full questionnaire, because the frequency of this item more than doubled from the last quarter of 2020; (vi) restricting the household outcomes to persons living in households in which all members of the analytic sample had the same insurance status; (vii) propensity score weights truncated at the 99th percentile; (viii) spending winsorized at the 99th percentile of each year; and (ix) standard errors clustered by cluster within year. Table S9 shows, for 2014-2022, when ENAHO records permanent limitations, the main model with and without disability as an additional covariate.
+
+**Table S8.** Sensitivity analyses. Ratio of means (spending) or risk ratio (catastrophic spending, 40% of non-food spending) with 95% confidence intervals.
+
+```{r}
+esc8 <- c(final = "Main analysis", sens_ps_sin_hogar = "(i) Without household and dwelling covariates", sens_sin_comorb = "(ii) Without chronic disease",
+          sens_sin_mujer_14_49 = "(iii) Excluding women aged 14-49 years", sens_sin_reducido = "(iv) Excluding reduced questionnaire",
+          sens_sin_item12 = "(v) Without the item \"other health expenses\", full questionnaire", sens_hogar_homogeneo = "(vi) Households with the same insurance status",
+          sens_trunc99 = "(vii) Weights truncated at the 99th percentile", sens_winsor99 = "(viii) Spending winsorized at the 99th percentile",
+          sens_cluster_anio = "(ix) Clustering by cluster within year")
+tabla_sens(esc8[names(esc8) %in% mod$escenario], alias = list(sens_sin_item12 = c(gbs = "gbs_s12", gbs_fam = "gbs_fam_s12")))
+```
+
+n: persons in the analysis of individual spending (household spending in analysis vi). A dash indicates that the outcome or period does not apply to that analysis. In analysis (i), household income remained in the propensity score, and the persons with missing dwelling characteristics, who are excluded from the main analysis, were retained. In analysis (vi), covariate balance was poorer than in the main analysis (largest standardized mean difference after weighting `r fd(pes$smd_max_pond[pes$escenario == "sens_hogar_homogeneo" & pes$periodo == "conjunto"], 2)` in the pooled period), so its estimates are less reliable. Analysis (vii) used a cluster-robust variance with the truncated weights treated as fixed, which for this estimand can be conservative or anticonservative (Reifeis & Hudgens, 2022).
+
+**Table S9.** Main model with and without permanent disability as a covariate, 2014-2022. Ratio of means or risk ratio with 95% confidence intervals.
+
+```{r}
+tabla_sens(c(final_2014_2022 = "Main model", sens_discap_2014_2022 = "Adding permanent disability"), pers = "p2014_2022")
+```
+
+## Sensitivity to unmeasured confounding and differences between periods
+
+Table S10 gives E-values: the minimum strength of association, on the ratio scale, that an unmeasured confounder would need to have with both SIS affiliation and the outcome, conditional on the measured covariates, to fully explain the estimate or to move the confidence limit closest to the null to 1 (VanderWeele & Ding, 2017). For spending, the ratio of means takes the place of the risk ratio. Differences between the three periods were examined with Cochran's Q test on the period-specific estimates (Table S11); because the periods share clusters, the estimates are positively correlated and the test is likely conservative.
+
+**Table S10.** E-values for the ratios of the main analysis.
+
+```{r}
+ve |> filter(outcome %in% c("gbs", "gbs_fam", "gcs", "sdg10", "sdg25")) |>
+  transmute(Outcome = sub(", (Int\\$|%)$", "", OUT[outcome]), Period = PER[periodo], `Ratio (95% CI)` = mapply(function(a, b, c) ic0(c(a, b, c), 2), razon, li, ls),
+            `E-value, estimate` = fd(valor_e, 2), `E-value, confidence limit` = fd(valor_e_ic, 2)) |>
+  arrange(match(Outcome, sub(", (Int\\$|%)$", "", OUT)), match(Period, PER)) |> ft() |> merge_v(j = "Outcome") |> valign(j = "Outcome", valign = "top")
+```
+
+**Table S11.** Test of homogeneity of the effect across 2007-2011, 2012-2019 and 2020-2022 (Cochran's Q, 2 degrees of freedom).
+
+```{r}
+het |> filter(outcome %in% c("gbs", "gbs_fam", "gcs")) |>
+  transmute(Outcome = sub(", (Int\\$|%)$", "", OUT[outcome]), Scale = ifelse(medida == "ln_razon", "Ratio (log scale)", "Difference"), Q = fd(q, 1),
+            `P value` = ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))) |>
+  arrange(match(Outcome, sub(", (Int\\$|%)$", "", OUT)), Scale) |> ft() |> merge_v(j = "Outcome") |> valign(j = "Outcome", valign = "top")
+```
+
+## Probability of spending and amount among those who spent
+
+Mean spending is the product of the probability of any spending and the mean among persons who spent, so the ratio of means is the product of the two corresponding ratios (Table S12). The ratio among those who spent is not a causal contrast, because SIS may change who spends; it is shown as a description of where the difference in means arises.
+
+**Table S12.** Decomposition of the effect on individual out-of-pocket spending.
+
+```{r}
+dp |> transmute(Period = PER[periodo], `Any spending with SIS, %` = fd(100 * p_con), `Any spending without SIS, %` = fd(100 * p_sin),
+                `Ratio, any spending (95% CI)` = mapply(function(a, b, c) ic0(c(a, b, c), 2), razon_p, razon_p_li, razon_p_ls),
+                `Mean among spenders with SIS, Int$` = fd(media_cond_con), `Mean among spenders without SIS, Int$` = fd(media_cond_sin),
+                `Ratio, mean among spenders` = fd(razon_cond, 2),
+                `Ratio of means (95% CI)` = mapply(function(a, b, c) ic0(c(a, b, c), 2), razon_media, razon_media_li, razon_media_ls)) |> ft(7)
+```
+
+# Software
+
+Analyses were run in R `r rv` with the packages WeightIt `r pq("WeightIt")` (propensity score weights and M-estimation), cobalt `r pq("cobalt")` (balance), marginaleffects `r pq("marginaleffects")` (means, differences and ratios), rms `r pq("rms")` (splines) and EValue `r pq("EValue")`. The analysis code will be deposited in a public repository with a DOI upon acceptance, as stated in the data availability statement of the article.
+
+# References {.unnumbered}
+
+Austin, P. C., & Stuart, E. A. (2015). Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. *Statistics in Medicine, 34*(28), 3661–3679. https://doi.org/10.1002/sim.6607
+
+Greifer, N. (2026). *WeightIt: Weighting for covariate balance in observational studies* (R package version 2.1.0) [Computer software]. https://doi.org/10.32614/CRAN.package.WeightIt
+
+Heijink, R., Xu, K., Saksena, P., & Evans, D. (2011). *Validity and comparability of out-of-pocket health expenditure from household surveys: A review of the literature and current survey instruments* (Discussion Paper No. 1-2011). World Health Organization.
+
+Instituto Nacional de Estadística e Informática. (n.d.-a). *Encuesta Nacional de Hogares sobre Condiciones de Vida y Pobreza (ENAHO), 2007–2022: Modules 01, 02, 03, 04, 05 and 34* [National Household Survey on Living Conditions and Poverty; Data set]. Retrieved November 30, 2026, from https://proyectos.inei.gob.pe/microdatos/
+
+Instituto Nacional de Estadística e Informática. (n.d.-b). *Ficha técnica: Encuesta Nacional de Hogares 2022* [Technical sheet: National Household Survey 2022]. https://proyectos.inei.gob.pe/microdatos/
+
+Instituto Nacional de Estadística e Informática. (n.d.-c). *Ficha técnica: Encuesta Nacional de Hogares sobre Condiciones de Vida y Pobreza – 2020* [Technical sheet: National Household Survey on Living Conditions and Poverty – 2020]. https://proyectos.inei.gob.pe/microdatos/
+
+Li, F., Morgan, K. L., & Zaslavsky, A. M. (2018). Balancing covariates via propensity score weighting. *Journal of the American Statistical Association, 113*(521), 390–400. https://doi.org/10.1080/01621459.2016.1260466
+
+Lu, C., Chin, B., Li, G., & Murray, C. J. L. (2009). Limitations of methods for measuring out-of-pocket and catastrophic private health expenditures. *Bulletin of the World Health Organization, 87*(3), 238–244. https://doi.org/10.2471/BLT.08.054379
+
+Lunceford, J. K., & Davidian, M. (2004). Stratification and weighting via the propensity score in estimation of causal treatment effects: A comparative study. *Statistics in Medicine, 23*(19), 2937–2960. https://doi.org/10.1002/sim.1903
+
+O'Donnell, O., van Doorslaer, E., Wagstaff, A., & Lindelow, M. (2008). Catastrophic payments for health care. In *Analyzing health equity using household survey data: A guide to techniques and their implementation* (pp. 203–212). World Bank. http://hdl.handle.net/10986/6896
+
+Reifeis, S. A., & Hudgens, M. G. (2022). On variance of the treatment effect in the treated when estimated by inverse probability weighting. *American Journal of Epidemiology, 191*(6), 1092–1097. https://doi.org/10.1093/aje/kwac014
+
+Ridgeway, G., Kovalchik, S. A., Griffin, B. A., & Kabeto, M. U. (2015). Propensity score analysis with survey weighted data. *Journal of Causal Inference, 3*(2), 237–249. https://doi.org/10.1515/jci-2014-0039
+
+Stefanski, L. A., & Boos, D. D. (2002). The calculus of M-estimation. *The American Statistician, 56*(1), 29–38. https://doi.org/10.1198/000313002753631330
+
+VanderWeele, T. J., & Ding, P. (2017). Sensitivity analysis in observational research: Introducing the E-value. *Annals of Internal Medicine, 167*(4), 268–274. https://doi.org/10.7326/M16-2607
+
+World Bank. (n.d.). *World Development Indicators: Consumer price index (2010 = 100) and PPP conversion factor, private consumption (LCU per international \$), Peru, 2007–2025* [Data set]. Retrieved November 8, 2026, from https://data.worldbank.org/
+
+World Health Organization & World Bank. (2025). *Tracking universal health coverage: 2025 global monitoring report*. https://doi.org/10.1596/44360
