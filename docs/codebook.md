@@ -69,3 +69,67 @@ World Development Indicators FP.CPI.TOTL and PA.NUS.PRVT.PP).
 | `pobreza` | 34, `pobreza` | Poverty status; used only to describe the population and check balance, not in the propensity score |
 | `discap` | 04, `p401h1`-`p401h6` | Any permanent limitation, from 2014 (sensitivity analysis) |
 | `mujer_14_49` | 02 | Woman aged 14-49 years (sensitivity analysis) |
+
+## Names used in the models
+
+`R/02_models.R` renames some variables before modelling, so the result files use these names: `sex` (`sexo`),
+`seguro_tto` (`sis`), `educ` (`educacion`), `etnia` (`etnicidad`), `wealth` (`ingreso_fam`), `rique` (`pobreza`),
+`ocup` (`empleo`), `comorb` (`enf_cro`), `marital` (`estado_civil`), `area` (`estrato`), `region` (`departamento`),
+`estrato` (`dominio`, the geographic domain, used as the survey stratum), `year` (`a_no`). The sampling cluster is
+`suppsu` (year and cluster code).
+
+## Values in Spanish
+
+| Value | Meaning |
+|---|---|
+| `Tiene SIS`, `Solo Seguro SIS` | Affiliated with SIS only |
+| `No tiene seguro`, `Ningún seguro` | Uninsured |
+| `Sí`, `No` | Yes, no |
+| `Urbano`, `Rural` | Urban, rural |
+| `Ocupado`, `Desocupado`, `No PEA` | Employed, unemployed, not in the labour force |
+| `Castellano` | Spanish (mother tongue) |
+| `hombre`, `mujer` | Man, woman |
+
+Most category labels of `outputs/tables/descriptiva.csv` (column `nivel`) are already in English.
+
+## Result files
+
+### Codes shared by the result files
+
+| Column | Values |
+|---|---|
+| `periodo` | `conjunto` = pooled 2007–2022; `p1` = 2007–2011; `p2` = 2012–2019; `p3` = 2020–2022; `p2014_2022` = 2014–2022 (disability analysis only) |
+| `outcome`, `desenlace` | Outcome variables defined above: `gbs`, `gbs_fam`, `gcs`, `sdg10`, `sdg25`, `gbs_pos`, `gbs_4s`, `gbs_s12`, `gbs_fam_s12` |
+| `escenario` | `final` = main analysis; `final_2014_2022` = main analysis restricted to 2014–2022; `sens_ps_sin_hogar` = propensity score without household composition and dwelling; `sens_sin_comorb` = without chronic disease; `sens_sin_mujer_14_49` = excluding women aged 14–49; `sens_sin_reducido` = excluding the reduced questionnaire; `sens_sin_item12` = spending without item 12, full questionnaire only; `sens_hogar_homogeneo` = household outcomes in households whose members share insurance status; `sens_trunc99` = weights truncated at the 99th percentile; `sens_winsor99` = spending winsorized at the 99th percentile of each year; `sens_cluster_anio` = standard errors clustered by cluster within year; `sens_discap_2014_2022` = 2014–2022 with disability as a covariate |
+
+### Units of the effects (`outputs/models/modelos_*.csv`)
+
+One row per outcome, measure, period and scenario. `estimate`, `conf.low` and `conf.high` (95% CI), `std.error`,
+`p.value`; `n` = persons in the model, `n_sis` = SIS affiliates among them.
+
+| `medida` | Meaning | Unit for spending (`gbs`, `gbs_fam`, `gbs_4s`, `gbs_s12`, `gbs_fam_s12`) | Unit for binary outcomes (`gcs`, `sdg10`, `sdg25`, `gbs_pos`) |
+|---|---|---|---|
+| `po_sis` | Mean or risk among SIS affiliates, with SIS (observed) | Int$ per year, 2025 prices | Proportion (0–1) |
+| `po_ninguno` | Same persons, without SIS (counterfactual) | Int$ per year | Proportion (0–1) |
+| `diferencia` | `po_sis` − `po_ninguno` | Int$ per year | Proportion (0–1); × 100 for percentage points |
+| `razon` | `po_sis` / `po_ninguno` | Ratio of means (no unit) | Risk ratio (no unit) |
+| `ln_razon` | Natural log of `razon` (used for E-values and heterogeneity) | Log scale | Log scale |
+| `cruda_sis`, `cruda_ninguno` | Crude survey-weighted mean or proportion by group, without propensity weights | Int$ per year | Proportion (0–1) |
+
+Example, main analysis, pooled: individual spending `po_sis` = 163.95 Int$, `diferencia` = −29.99 Int$, `razon` = 0.85;
+catastrophic spending `po_sis` = 0.048 (4.8%), `diferencia` = −0.0057 (−0.57 percentage points), `razon` = 0.89.
+
+### Other files
+
+| File | Content and units |
+|---|---|
+| `outputs/models/pesos_*.csv` | Weights and balance by period and scenario: sample sizes (`n`, `n_sis`, `n_ninguno`); effective sample sizes (`ess_*`; `ess_ninguno_solo_ps` uses the propensity weights alone); propensity weights of the uninsured (`w_ps_max`, `w_ps_p99`, `w_ps_media`); largest absolute standardized mean difference before and after weighting (`smd_max_cruda`, `smd_max_pond`); number of covariates with SMD > 0.1 (`n_smd_mayor_01`); Kolmogorov-Smirnov statistic for age and income (`ks_edad_*`, `ks_wealth_*`); covariates (`n_cov_ps`) and clusters (`n_conglomerados`) |
+| `outputs/models/balance_*.csv` | cobalt balance table, one row per covariate level: `Diff.Un` and `Diff.Adj` = standardized mean difference before and after weighting (SD of SIS affiliates); `KS.Un`, `KS.Adj` = Kolmogorov-Smirnov statistic; `prop.score` = the propensity score |
+| `outputs/tables/descriptiva.csv` | One row per variable (`v`), level (`nivel`) and period. `tipo`: `cont` = mean (`est_*`) and SD (`sd_*`) in the variable's unit (years, Int$); `bin` and `cat` = proportion (0–1). Suffix `_ninguno` = uninsured, `_sis` = SIS affiliates, `_pond` = uninsured with propensity weights; `q25`, `q50`, `q75` = quartiles; `smd_cruda`, `smd_pond` = standardized mean difference; `n_*` unweighted counts; `bloque` groups variables (persona, hogar, vivienda, lugar, encuesta, desenlace); `en_ps` = 1 if in the propensity score |
+| `outputs/tables/balance_resumen.csv` | Summary of balance and weights by period, as in Table S4: `pct_sis_pond` = weighted % of SIS affiliates; `n_vars_smd_mayor_005`/`_010` = covariates with SMD above 0.05/0.10; `ps_min_*`, `ps_max_*` = range of the propensity score; `pct_sis_ps_sobre_max_ninguno` = % of SIS affiliates above the largest score of the uninsured; `dif_max_con_cobalt` = largest difference between our SMD and cobalt's (check) |
+| `outputs/tables/flujograma_conteos.csv` | Persons remaining (`n_*`) and excluded (`ex_*`) at each step, by period; `ex_f_*` = excluded for a missing covariate (mother tongue, employment, education, chronic disease, income, dwelling) |
+| `outputs/tables/faltantes.csv` | Missing outcomes in the analytic sample (`*_na`), persons with the reduced questionnaire, households, clusters and households with members of both insurance groups (`*_mixtos`) |
+| `outputs/tables/gasto_distribucion.csv` | Distribution of individual and household spending by group: `pct_cero` = % with zero spending; `p50`–`p99` = percentiles, Int$ per year |
+| `outputs/tables/valores_e.csv` | E-values of the main ratios: `razon`, `li`, `ls` = ratio and 95% CI; `valor_e` = E-value of the estimate; `valor_e_ic` = of the CI limit closest to 1 |
+| `outputs/tables/heterogeneidad.csv` | Cochran's Q test across the three periods: `k` = periods, `q` = statistic, `gl` = degrees of freedom, `p` = p value; `medida` = scale (`ln_razon` or `diferencia`) |
+| `outputs/tables/dos_partes.csv` | Two-part decomposition of individual spending: probability of any spending without and with SIS (`p_sin`, `p_con`, proportion 0–1) and their ratio (`razon_p`, CI `_li`, `_ls`); mean among persons who spent (`media_cond_*`, Int$ per year) and its ratio (`razon_cond`); ratio of means (`razon_media`, CI) |

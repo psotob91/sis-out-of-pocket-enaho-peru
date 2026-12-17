@@ -56,7 +56,7 @@ regenerate every table, figure and number of the article and its supplement, and
 | In this repository | No individual data; only aggregated results |
 | Files used | 96 zip files (6 modules × 16 years, 2007–2022), 1.12 GB |
 | Exact versions | `config/enaho_inputs_sha256.csv`: path, size, sha256, download URL and date (November 2026) of each file |
-| Variables | `docs/codebook.md` |
+| Variables | `docs/codebook.md`, which also explains the columns, codes and units of every result file |
 
 `R/download_enaho.R` downloads every file from INEI and checks its sha256 (see step 3 below). To place the files by hand,
 put each one as `Data/raw/enaho/<year>/<code>-ModuloXX.zip` (for example `Data/raw/enaho/2007/283-Modulo04.zip`), or
@@ -78,6 +78,8 @@ occasionally replaces files; with a replaced file the results may differ from th
 - About 1.2 GB of disk for the zip files and the analysis file, plus the R packages.
 - Internet only to install the packages and download the data.
 - Tested on Windows 10 Pro for Workstations (build 19045), Intel Xeon E3-1575M (4 cores, 8 threads), 32 GB of memory.
+- Not tested on macOS, Linux, Windows 11, other versions of R, or computers with less than 32 GB of memory. With less
+  memory, run one model scenario at a time: set `workers = 1` in the `crew_controller_local()` call of `_targets.R`.
 
 ## Reproduce the analysis
 
