@@ -37,6 +37,7 @@ regenerate every table, figure and number of the article and its supplement, and
 | `R/05_robustness.R` | E-values, heterogeneity between periods, two-part decomposition |
 | `R/06_forest_plot.R` | Forest plot of the effects (Figure 2) |
 | `R/check_results.R` | Compares the regenerated results with the published ones |
+| `R/download_enaho.R` | Downloads the 96 ENAHO zip files from INEI and checks their sha256 |
 | `R/check_recall_periods.R` | Optional check of the recall period of each spending item |
 | `_targets.R`, `run_all.R` | Pipeline and single entry point |
 | `config/` | Conversion factors to international dollars; list of the ENAHO files used, with sha256 |
@@ -57,7 +58,8 @@ regenerate every table, figure and number of the article and its supplement, and
 | Exact versions | `config/enaho_inputs_sha256.csv`: path, size, sha256, download URL and date (November 2026) of each file |
 | Variables | `docs/codebook.md` |
 
-Place each file as `Data/raw/enaho/<year>/<code>-ModuloXX.zip` (for example `Data/raw/enaho/2007/283-Modulo04.zip`), or
+`R/download_enaho.R` downloads every file from INEI and checks its sha256 (see step 3 below). To place the files by hand,
+put each one as `Data/raw/enaho/<year>/<code>-ModuloXX.zip` (for example `Data/raw/enaho/2007/283-Modulo04.zip`), or
 set the environment variable `ENAHO_RAW` to the folder that contains the year folders, for example in a `.Renviron` file:
 
 ```
@@ -91,7 +93,12 @@ occasionally replaces files; with a replaced file the results may differ from th
    renv::restore()
    ```
 
-3. Download the 96 ENAHO zip files and place them as described in [Data](#data).
+3. Download the 96 ENAHO zip files (1.12 GB). The script skips files that are already there with the right sha256 and
+   stops with an error if a file cannot be downloaded or differs from the list.
+
+   ```sh
+   Rscript R/download_enaho.R
+   ```
 
 4. Run everything, from the repository root.
 
