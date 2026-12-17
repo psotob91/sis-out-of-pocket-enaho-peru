@@ -198,14 +198,14 @@ Those results are frozen in `checks/published/`; `R/check_results.R` repeats the
 Please cite the article and this repository. GitHub shows the citation of the repository under "Cite this repository"
 (from `CITATION.cff`). An archived version with a DOI will be added here when it is published.
 
-## Related repositories
+## Contributions
 
-Studies of the same research programme on Peru's Comprehensive Health Insurance, with the same structure:
+- Percy Soto-Becerra designed the analysis and wrote and validated the pipeline.
+- Oswaldo Espinoza wrote the original code to extract health spending from ENAHO, annualize it and convert it to
+  international dollars, on which `R/01_build_analysis_file.R` and `config/conversion_factors_int2025.csv` are based.
 
-- [sis-infant-mortality-peru](https://github.com/psotob91/sis-infant-mortality-peru): SIS affiliation during pregnancy
-  and infant mortality (ENDES 2010–2024).
-- [sis-maternal-health-services-peru](https://github.com/psotob91/sis-maternal-health-services-peru): SIS affiliation
-  and maternal-perinatal health service use (ENDES 2016–2022).
+The code was written with the assistance of an AI coding assistant (Claude Code, Anthropic); the authors reviewed it and
+validated every result against the submitted manuscript.
 
 ## Questions and errors
 
